@@ -1,82 +1,62 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { CommunitySection } from "../components/Sections";
 import { EventCalendar } from "../components/EventCalendar";
 import { useAuth } from "../contexts/AuthContext";
-import { supabase, CommunityApplication } from "../lib/supabase";
+import { collection, query, where, doc, onSnapshot } from "firebase/firestore";
+import { db, OperationType, handleFirestoreError, normalizeTimestamps } from "../lib/firebase";
+import { CommunityApplication } from "../types/models";
 import { ArrowRight, CheckCircle, Clock, AlertCircle, LayoutDashboard, User } from "lucide-react";
 
 export default function Community() {
-  const { user, profile, loading: authLoading } = useAuth();
+  const { user, profile, refreshProfile, loading: authLoading } = useAuth();
   const [application, setApplication] = useState<CommunityApplication | null>(null);
   const [loadingApp, setLoadingApp] = useState(false);
 
-  // Fetch the current user's latest community application
-  const fetchApplication = useCallback(async (userId: string) => {
-    try {
-      setLoadingApp(true);
-      const { data, error } = await supabase
-        .from("community_applications")
-        .select("*")
-        .eq("user_id", userId)
-        .order("submitted_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      if (!error && data) {
-        setApplication(data);
-      } else {
-        setApplication(null);
-      }
-    } catch (err) {
-      console.error("Error fetching community application:", err);
-      setApplication(null);
-    } finally {
-      setLoadingApp(false);
-    }
-  }, []);
-
   useEffect(() => {
-    if (user?.id) {
-      fetchApplication(user.id);
-
-      // Listen for real-time changes on community_applications and profiles for instant state updates
-      const channel = supabase
-        .channel(`community-page-updates-${user.id}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "community_applications",
-            filter: `user_id=eq.${user.id}`,
-          },
-          () => {
-            fetchApplication(user.id);
-          }
-        )
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "profiles",
-            filter: `id=eq.${user.id}`,
-          },
-          () => {
-            fetchApplication(user.id);
-          }
-        )
-        .subscribe();
-
-      return () => {
-        supabase.removeChannel(channel);
-      };
-    } else {
+    if (!user?.uid) {
       setApplication(null);
       setLoadingApp(false);
+      return;
     }
-  }, [user?.id, fetchApplication]);
+
+    setLoadingApp(true);
+    const appQuery = query(
+      collection(db, "community_applications"),
+      where("user_id", "==", user.uid)
+    );
+
+    const unsubscribeApps = onSnapshot(
+      appQuery,
+      (snap) => {
+        const apps = snap.docs
+          .map((d) => normalizeTimestamps(d.data()) as CommunityApplication)
+          .sort((a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime());
+        setApplication(apps[0] || null);
+        setLoadingApp(false);
+      },
+      (err) => {
+        setLoadingApp(false);
+        handleFirestoreError(err, OperationType.LIST, "community_applications");
+      }
+    );
+
+    const profileRef = doc(db, "profiles", user.uid);
+    const unsubscribeProfile = onSnapshot(
+      profileRef,
+      () => {
+        refreshProfile();
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.GET, `profiles/${user.uid}`);
+      }
+    );
+
+    return () => {
+      unsubscribeApps();
+      unsubscribeProfile();
+    };
+  }, [user?.uid]);
 
   // Determine membership status from database (profile and latest application)
   const isMember = Boolean(

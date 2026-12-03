@@ -1,0 +1,736 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCompositeId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdminEmail() {
+      return isVerifiedUser() &&
+        request.auth.token.email in [
+          'auracommunityact@gmail.com',
+          'shaan1002006@gmail.com'
+        ];
+    }
+
+    function isAdmin() {
+      return isAdminEmail() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptUrl(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (
+        data[field] is string &&
+        data[field].size() <= maxLen
+      );
+    }
+
+    function isValidStringList(listVal, maxItems, maxItemLen) {
+      return listVal is list &&
+        listVal.size() <= maxItems &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= maxItemLen));
+    }
+
+    function isValidLinkList(listVal, maxItems) {
+      return listVal is list &&
+        listVal.size() <= maxItems &&
+        (listVal.size() == 0 || (
+          listVal[0] is map &&
+          listVal[0].keys().hasAll(['label', 'url']) &&
+          listVal[0].keys().hasOnly(['label', 'url']) &&
+          listVal[0].label is string && listVal[0].label.size() <= 100 &&
+          listVal[0].url is string && listVal[0].url.size() <= 500
+        ));
+    }
+
+    // 3. Entity Validation Blueprints
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'created_at']) &&
+        data.keys().hasOnly(['uid', 'email', 'role', 'created_at']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.role == 'admin' &&
+        data.created_at is timestamp;
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll(['id', 'full_name', 'username', 'email', 'status', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly([
+          'id', 'full_name', 'username', 'email', 'country', 'age_group',
+          'role', 'skills_interests', 'about', 'status', 'avatar_url',
+          'banner_url', 'is_admin', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isOptString(data, 'full_name', 120) &&
+        isOptString(data, 'username', 60) &&
+        (data.email == null || (data.email is string && data.email.size() <= 254)) &&
+        isOptString(data, 'country', 100) &&
+        isOptString(data, 'age_group', 40) &&
+        isOptString(data, 'role', 100) &&
+        isOptString(data, 'skills_interests', 500) &&
+        isOptString(data, 'about', 2000) &&
+        data.status in ['user', 'not_applied', 'pending', 'under_review', 'accepted', 'rejected', 'member'] &&
+        isOptUrl(data, 'avatar_url', 300000) &&
+        isOptUrl(data, 'banner_url', 450000) &&
+        (!('is_admin' in data) || data.is_admin is bool) &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidPublicMember(data) {
+      return data.keys().hasAll(['id', 'full_name', 'username', 'status', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly([
+          'id', 'full_name', 'username', 'country', 'role',
+          'skills_interests', 'about', 'avatar_url', 'banner_url',
+          'status', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        isOptString(data, 'full_name', 120) &&
+        isOptString(data, 'username', 60) &&
+        isOptString(data, 'country', 100) &&
+        isOptString(data, 'role', 100) &&
+        isOptString(data, 'skills_interests', 500) &&
+        isOptString(data, 'about', 2000) &&
+        isOptUrl(data, 'avatar_url', 300000) &&
+        isOptUrl(data, 'banner_url', 450000) &&
+        data.status == 'member' &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidCommunityApplication(data) {
+      return data.keys().hasAll([
+          'id', 'user_id', 'full_name', 'username', 'email', 'role',
+          'skills_interests', 'introduction', 'reason_to_join', 'contribution',
+          'community_interests', 'status', 'submitted_at', 'updated_at'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'user_id', 'full_name', 'username', 'email', 'country', 'city_state',
+          'age_group', 'role', 'skills_interests', 'introduction', 'reason_to_join',
+          'contribution', 'community_interests', 'discord', 'youtube', 'instagram',
+          'github', 'website', 'status', 'rejection_reason', 'admin_notes',
+          'submitted_at', 'updated_at', 'reviewed_at', 'reviewed_by'
+        ]) &&
+        isValidId(data.id) &&
+        isValidId(data.user_id) &&
+        data.full_name is string && data.full_name.size() >= 1 && data.full_name.size() <= 120 &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 60 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        isOptString(data, 'country', 100) &&
+        isOptString(data, 'city_state', 120) &&
+        isOptString(data, 'age_group', 40) &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 100 &&
+        data.skills_interests is string && data.skills_interests.size() >= 1 && data.skills_interests.size() <= 500 &&
+        data.introduction is string && data.introduction.size() >= 1 && data.introduction.size() <= 2000 &&
+        data.reason_to_join is string && data.reason_to_join.size() >= 1 && data.reason_to_join.size() <= 2000 &&
+        data.contribution is string && data.contribution.size() >= 1 && data.contribution.size() <= 2000 &&
+        data.community_interests is string && data.community_interests.size() >= 1 && data.community_interests.size() <= 120 &&
+        isOptString(data, 'discord', 120) &&
+        isOptString(data, 'youtube', 300) &&
+        isOptString(data, 'instagram', 300) &&
+        isOptString(data, 'github', 300) &&
+        isOptString(data, 'website', 300) &&
+        data.status in ['pending', 'under_review', 'accepted', 'rejected'] &&
+        isOptString(data, 'rejection_reason', 1000) &&
+        isOptString(data, 'admin_notes', 1000) &&
+        data.submitted_at is timestamp &&
+        data.updated_at is timestamp &&
+        (!('reviewed_at' in data) || data.reviewed_at == null || data.reviewed_at is timestamp) &&
+        isOptString(data, 'reviewed_by', 128);
+    }
+
+    function isValidAuraApp(data) {
+      return data.keys().hasAll(['id', 'name', 'created_at']) &&
+        data.keys().hasOnly(['id', 'name', 'created_at']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.created_at is timestamp;
+    }
+
+    function isValidMemberAppAccess(data) {
+      return data.keys().hasAll(['id', 'member_id', 'app_id', 'assigned_by', 'status', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'member_id', 'app_id', 'app_name', 'assigned_by', 'status', 'created_at', 'updated_at']) &&
+        isValidCompositeId(data.id) &&
+        isValidId(data.member_id) &&
+        isValidId(data.app_id) &&
+        isOptString(data, 'app_name', 120) &&
+        isValidId(data.assigned_by) &&
+        data.status in ['active', 'revoked'] &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll(['id', 'title', 'date', 'time', 'location', 'category', 'description', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'title', 'date', 'time', 'location', 'category', 'description', 'image', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 60 &&
+        data.time is string && data.time.size() >= 1 && data.time.size() <= 60 &&
+        data.location is string && data.location.size() >= 1 && data.location.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 2000 &&
+        isOptString(data, 'image', 1000) &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidEventRsvp(data) {
+      return data.keys().hasAll(['id', 'event_id', 'user_id', 'created_at']) &&
+        data.keys().hasOnly(['id', 'event_id', 'user_id', 'created_at']) &&
+        isValidCompositeId(data.id) &&
+        isValidId(data.event_id) &&
+        isValidId(data.user_id) &&
+        data.created_at is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['id', 'name', 'short_description', 'verified', 'published', 'visible_on_home', 'display_order', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'short_description', 'description', 'category', 'status',
+          'logo', 'cover_image', 'link', 'apk_link', 'verified', 'published',
+          'visible_on_home', 'display_order', 'tags', 'links', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        data.short_description is string && data.short_description.size() >= 1 && data.short_description.size() <= 500 &&
+        isOptString(data, 'description', 5000) &&
+        isOptString(data, 'category', 120) &&
+        isOptString(data, 'status', 60) &&
+        isOptString(data, 'logo', 350000) &&
+        isOptString(data, 'cover_image', 350000) &&
+        isOptString(data, 'link', 500) &&
+        isOptString(data, 'apk_link', 500) &&
+        data.verified is bool &&
+        data.published is bool &&
+        data.visible_on_home is bool &&
+        data.display_order is number && data.display_order >= 0 && data.display_order <= 10000 &&
+        (!('tags' in data) || isValidStringList(data.tags, 20, 60)) &&
+        (!('links' in data) || isValidLinkList(data.links, 15)) &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidProjectGallery(data) {
+      return data.keys().hasAll(['id', 'project_id', 'image_url', 'created_at']) &&
+        data.keys().hasOnly(['id', 'project_id', 'image_url', 'storage_path', 'title', 'created_at']) &&
+        isValidId(data.id) &&
+        isValidId(data.project_id) &&
+        data.image_url is string && data.image_url.size() >= 1 && data.image_url.size() <= 350000 &&
+        isOptString(data, 'storage_path', 500) &&
+        isOptString(data, 'title', 200) &&
+        data.created_at is timestamp;
+    }
+
+    function isValidProjectUpdate(data) {
+      return data.keys().hasAll(['id', 'project_id', 'title', 'description', 'is_published', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'project_id', 'title', 'description', 'image_url', 'storage_path', 'links', 'is_published', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        isValidId(data.project_id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 5000 &&
+        isOptString(data, 'image_url', 350000) &&
+        isOptString(data, 'storage_path', 500) &&
+        (!('links' in data) || isValidLinkList(data.links, 15)) &&
+        data.is_published is bool &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidProjectPerformance(data) {
+      return data.keys().hasAll(['id', 'project_id', 'fps', 'gpu', 'ram', 'stability', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'project_id', 'fps', 'gpu', 'ram', 'stability', 'updated_at']) &&
+        isValidId(data.id) &&
+        isValidId(data.project_id) &&
+        data.fps is string && data.fps.size() >= 1 && data.fps.size() <= 120 &&
+        data.gpu is string && data.gpu.size() >= 1 && data.gpu.size() <= 120 &&
+        data.ram is string && data.ram.size() >= 1 && data.ram.size() <= 120 &&
+        data.stability is string && data.stability.size() >= 1 && data.stability.size() <= 120 &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidMusicRelease(data) {
+      return data.keys().hasAll([
+          'id', 'release_title', 'track_title', 'artist', 'genre', 'language',
+          'release_type', 'artwork_url', 'audio_url', 'release_date', 'status',
+          'created_at', 'updated_at'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'release_title', 'track_title', 'artist', 'featuring_artist',
+          'version', 'genre', 'language', 'release_type', 'artwork_url',
+          'artwork_storage_path', 'audio_url', 'audio_storage_path', 'release_date',
+          'release_time', 'timezone', 'catalog_number', 'isrc', 'upc_ean', 'label',
+          'copyright_owner', 'publishing_info', 'c_line', 'p_line', 'youtube_url',
+          'youtube_music_url', 'spotify_url', 'apple_music_url', 'amazon_music_url',
+          'soundcloud_url', 'deezer_url', 'tidal_url', 'other_url', 'description',
+          'status', 'scheduled_for', 'created_by', 'created_at', 'updated_at'
+        ]) &&
+        isValidId(data.id) &&
+        data.release_title is string && data.release_title.size() >= 1 && data.release_title.size() <= 200 &&
+        data.track_title is string && data.track_title.size() >= 1 && data.track_title.size() <= 200 &&
+        data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 200 &&
+        isOptString(data, 'featuring_artist', 200) &&
+        isOptString(data, 'version', 100) &&
+        data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 100 &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 100 &&
+        data.release_type in ['single', 'ep', 'album'] &&
+        data.artwork_url is string && data.artwork_url.size() >= 1 && data.artwork_url.size() <= 350000 &&
+        isOptString(data, 'artwork_storage_path', 500) &&
+        data.audio_url is string && data.audio_url.size() >= 1 && data.audio_url.size() <= 2000 &&
+        isOptString(data, 'audio_storage_path', 500) &&
+        data.release_date is string && data.release_date.size() >= 1 && data.release_date.size() <= 30 &&
+        isOptString(data, 'release_time', 30) &&
+        isOptString(data, 'timezone', 60) &&
+        isOptString(data, 'catalog_number', 100) &&
+        isOptString(data, 'isrc', 60) &&
+        isOptString(data, 'upc_ean', 60) &&
+        isOptString(data, 'label', 150) &&
+        isOptString(data, 'copyright_owner', 150) &&
+        isOptString(data, 'publishing_info', 500) &&
+        isOptString(data, 'c_line', 150) &&
+        isOptString(data, 'p_line', 150) &&
+        isOptString(data, 'youtube_url', 500) &&
+        isOptString(data, 'youtube_music_url', 500) &&
+        isOptString(data, 'spotify_url', 500) &&
+        isOptString(data, 'apple_music_url', 500) &&
+        isOptString(data, 'amazon_music_url', 500) &&
+        isOptString(data, 'soundcloud_url', 500) &&
+        isOptString(data, 'deezer_url', 500) &&
+        isOptString(data, 'tidal_url', 500) &&
+        isOptString(data, 'other_url', 500) &&
+        isOptString(data, 'description', 5000) &&
+        data.status in ['draft', 'scheduled', 'published', 'archived'] &&
+        isOptString(data, 'scheduled_for', 60) &&
+        isOptString(data, 'created_by', 128) &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['id', 'name', 'email', 'subject', 'message', 'status', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'name', 'email', 'subject', 'message', 'status', 'created_at', 'updated_at']) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 200 &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 5000 &&
+        data.status in ['unread', 'read', 'replied', 'archived'] &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidSiteSetting(data) {
+      return data.keys().hasAll(['key', 'value', 'updated_at']) &&
+        data.keys().hasOnly(['key', 'value', 'updated_at', 'updated_by']) &&
+        isValidId(data.key) &&
+        data.value is map &&
+        data.updated_at is timestamp &&
+        isOptString(data, 'updated_by', 254);
+    }
+
+    // 4. Collection Rules
+
+    // Boot Connection Check
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Trusted Admin Registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdminEmail();
+      allow create: if isAdminEmail() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().uid == uid && incoming().created_at == request.time;
+      allow update: if isAdminEmail() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().uid == existing().uid && incoming().created_at == existing().created_at;
+      allow delete: if isAdminEmail() && isValidId(uid);
+    }
+
+    // Private User Profiles (Strict PII Isolation)
+    match /profiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdminEmail() || (isSignedIn() && existing().id == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidProfile(incoming()) &&
+        isOwner(userId) &&
+        incoming().id == userId &&
+        incoming().status == 'not_applied' &&
+        (!('is_admin' in incoming()) || incoming().is_admin == false) &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidProfile(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time && (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            (!('is_admin' in incoming()) || incoming().is_admin == false) && (
+              // Action: Edit profile fields (cannot escalate status)
+              (
+                incoming().status == existing().status &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'full_name', 'username', 'country', 'age_group', 'role',
+                  'skills_interests', 'about', 'avatar_url', 'banner_url', 'updated_at'
+                ])
+              ) ||
+              // Action: Mark profile under_review on application submission
+              (
+                existing().status in ['not_applied', 'rejected', 'user'] &&
+                incoming().status == 'under_review' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at'])
+              )
+            )
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Public Non-PII Member Showcase (MemberSpotlightSection)
+    match /public_members/{memberId} {
+      allow get: if isValidId(memberId) && (existing().status == 'member' || isAdmin());
+      allow list: if existing().status == 'member' || isAdminEmail();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(memberId) &&
+        isValidPublicMember(incoming()) &&
+        incoming().id == memberId &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time &&
+        (
+          isAdmin() ||
+          (isOwner(memberId) && get(/databases/$(database)/documents/profiles/$(memberId)).data.status == 'member')
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(memberId) &&
+        isValidPublicMember(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(memberId) &&
+            get(/databases/$(database)/documents/profiles/$(memberId)).data.status == 'member' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'full_name', 'username', 'country', 'role',
+              'skills_interests', 'about', 'avatar_url', 'banner_url', 'updated_at'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // Community Membership Applications
+    match /community_applications/{applicationId} {
+      allow get: if isValidId(applicationId) && (
+        (isSignedIn() && existing().user_id == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isAdminEmail() || (isSignedIn() && existing().user_id == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(applicationId) &&
+        isValidCommunityApplication(incoming()) &&
+        incoming().id == applicationId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().status == 'under_review' &&
+        (!('rejection_reason' in incoming()) || incoming().rejection_reason == null) &&
+        (!('admin_notes' in incoming()) || incoming().admin_notes == null) &&
+        (!('reviewed_at' in incoming()) || incoming().reviewed_at == null) &&
+        (!('reviewed_by' in incoming()) || incoming().reviewed_by == null) &&
+        incoming().submitted_at == request.time &&
+        incoming().updated_at == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(applicationId) &&
+        isValidCommunityApplication(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().user_id == existing().user_id &&
+        incoming().submitted_at == existing().submitted_at &&
+        incoming().updated_at == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'rejection_reason', 'admin_notes', 'reviewed_at', 'reviewed_by', 'updated_at'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(applicationId);
+    }
+
+    // Aura Working Apps Catalog
+    match /aura_apps/{appId} {
+      allow get: if isValidId(appId) && isSignedIn();
+      allow list: if isAdminEmail() || (isSignedIn() && existing().name is string);
+
+      allow create: if isAdmin() &&
+        isValidId(appId) &&
+        isValidAuraApp(incoming()) &&
+        incoming().id == appId &&
+        incoming().created_at == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(appId) &&
+        isValidAuraApp(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at;
+
+      allow delete: if isAdmin() && isValidId(appId);
+    }
+
+    // Member Working App Access Assignments
+    match /member_app_access/{accessId} {
+      allow get: if isValidCompositeId(accessId) && (
+        (isSignedIn() && existing().member_id == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isAdminEmail() || (isSignedIn() && existing().member_id == request.auth.uid);
+
+      allow create: if isAdmin() &&
+        isValidCompositeId(accessId) &&
+        isValidMemberAppAccess(incoming()) &&
+        incoming().id == accessId &&
+        exists(/databases/$(database)/documents/profiles/$(incoming().member_id)) &&
+        exists(/databases/$(database)/documents/aura_apps/$(incoming().app_id)) &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time;
+
+      allow update: if isAdmin() &&
+        isValidCompositeId(accessId) &&
+        isValidMemberAppAccess(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().member_id == existing().member_id &&
+        incoming().app_id == existing().app_id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time;
+
+      allow delete: if isAdmin() && isValidCompositeId(accessId);
+    }
+
+    // Community Events
+    match /events/{eventId} {
+      allow get: if isValidId(eventId);
+      allow list: if isAdminEmail() || existing().title is string;
+
+      allow create: if isAdmin() &&
+        isValidId(eventId) &&
+        isValidEvent(incoming()) &&
+        incoming().id == eventId &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(eventId) &&
+        isValidEvent(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time;
+
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+
+    // Event RSVPs
+    match /event_rsvps/{rsvpId} {
+      allow get: if isValidCompositeId(rsvpId) && (
+        (isSignedIn() && existing().user_id == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isAdminEmail() || (isSignedIn() && existing().user_id == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidCompositeId(rsvpId) &&
+        isValidEventRsvp(incoming()) &&
+        incoming().id == rsvpId &&
+        incoming().user_id == request.auth.uid &&
+        incoming().created_at == request.time &&
+        exists(/databases/$(database)/documents/events/$(incoming().event_id));
+
+      allow delete: if isVerifiedUser() &&
+        isValidCompositeId(rsvpId) &&
+        (existing().user_id == request.auth.uid || isAdmin());
+    }
+
+    // Ecosystem Projects
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdminEmail();
+
+      allow create: if isAdmin() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().id == projectId &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time;
+
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Project Galleries
+    match /project_galleries/{galleryId} {
+      allow get: if isValidId(galleryId);
+      allow list: if isAdminEmail() || existing().project_id is string;
+
+      allow create: if isAdmin() &&
+        isValidId(galleryId) &&
+        isValidProjectGallery(incoming()) &&
+        incoming().id == galleryId &&
+        incoming().created_at == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(galleryId) &&
+        isValidProjectGallery(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().project_id == existing().project_id &&
+        incoming().created_at == existing().created_at;
+
+      allow delete: if isAdmin() && isValidId(galleryId);
+    }
+
+    // Project Updates
+    match /project_updates/{updateId} {
+      allow get: if isValidId(updateId) && (existing().is_published == true || isAdmin());
+      allow list: if existing().is_published == true || isAdminEmail();
+
+      allow create: if isAdmin() &&
+        isValidId(updateId) &&
+        isValidProjectUpdate(incoming()) &&
+        incoming().id == updateId &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(updateId) &&
+        isValidProjectUpdate(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().project_id == existing().project_id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time;
+
+      allow delete: if isAdmin() && isValidId(updateId);
+    }
+
+    // Project Performance Metrics
+    match /project_performance/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if isAdminEmail() || existing().project_id is string;
+
+      allow create, update: if isAdmin() &&
+        isValidId(projectId) &&
+        isValidProjectPerformance(incoming()) &&
+        incoming().id == projectId &&
+        incoming().project_id == projectId &&
+        incoming().updated_at == request.time;
+
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    // Music Studio Releases
+    match /music_releases/{releaseId} {
+      allow get: if isValidId(releaseId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdminEmail();
+
+      allow create: if isAdmin() &&
+        isValidId(releaseId) &&
+        isValidMusicRelease(incoming()) &&
+        incoming().id == releaseId &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(releaseId) &&
+        isValidMusicRelease(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time;
+
+      allow delete: if isAdmin() && isValidId(releaseId);
+    }
+
+    // Public Contact Form Messages
+    match /contact_messages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdminEmail();
+
+      allow create: if isValidId(messageId) &&
+        isValidContactMessage(incoming()) &&
+        incoming().id == messageId &&
+        incoming().status == 'unread' &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(messageId) &&
+        isValidContactMessage(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']);
+
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // Site Settings (Monetag Ad Config)
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'monetag_config' || isAdmin());
+      allow list: if isAdminEmail();
+
+      allow create, update: if isAdmin() &&
+        isValidId(settingId) &&
+        isValidSiteSetting(incoming()) &&
+        incoming().key == settingId &&
+        incoming().updated_at == request.time;
+
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+  }
+}

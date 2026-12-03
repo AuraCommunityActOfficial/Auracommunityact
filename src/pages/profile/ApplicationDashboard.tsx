@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { supabase, CommunityApplication } from '../../lib/supabase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db, OperationType, handleFirestoreError, normalizeTimestamps } from '../../lib/firebase';
+import { CommunityApplication } from '../../types/models';
 import { Navigate } from 'react-router-dom';
 
 export default function ApplicationDashboard() {
@@ -9,21 +11,28 @@ export default function ApplicationDashboard() {
   const [loadingApp, setLoadingApp] = useState(true);
 
   useEffect(() => {
-    if (user) {
-      supabase
-        .from('community_applications')
-        .select('*')
-        .eq('user_id', user.id)
-        .order('submitted_at', { ascending: false })
-        .limit(1)
-        .single()
-        .then(({ data, error }) => {
-          if (!error && data) {
-            setApplication(data);
-          }
-          setLoadingApp(false);
-        });
+    async function fetchMyApplication() {
+      if (!user) {
+        setLoadingApp(false);
+        return;
+      }
+      try {
+        const q = query(
+          collection(db, 'community_applications'),
+          where('user_id', '==', user.uid)
+        );
+        const snap = await getDocs(q);
+        const apps = snap.docs
+          .map((d) => normalizeTimestamps(d.data()) as CommunityApplication)
+          .sort((a, b) => new Date(b.submitted_at).getTime() - new Date(a.submitted_at).getTime());
+        setApplication(apps[0] || null);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.LIST, 'community_applications');
+      } finally {
+        setLoadingApp(false);
+      }
     }
+    fetchMyApplication();
   }, [user]);
 
   if (loading || loadingApp) return <div className="flex-1 flex items-center justify-center">Loading...</div>;

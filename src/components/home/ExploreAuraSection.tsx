@@ -5,6 +5,8 @@ import {
   Music, BookOpen, Users, Smartphone, Sparkles, ArrowRight, 
   ExternalLink, Layers, Terminal, ShieldCheck 
 } from 'lucide-react';
+import SponsoredBannerCard from '../ads/SponsoredBannerCard';
+import SponsoredBadgeButton from '../ads/SponsoredBadgeButton';
 
 interface ExploreCard {
   id: string;
@@ -171,7 +173,7 @@ export default function ExploreAuraSection() {
               </div>
 
               {/* Bottom CTA Button */}
-              <div className="pt-4 border-t border-white/10">
+              <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-2 flex-wrap">
                 {card.isExternal ? (
                   <a
                     href={card.route}
@@ -191,10 +193,28 @@ export default function ExploreAuraSection() {
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                   </Link>
                 )}
+
+                {card.id === 'learning' && (
+                  <SponsoredBadgeButton
+                    placement="learning"
+                    variant="compact"
+                    label="Partner Offer"
+                  />
+                )}
               </div>
             </motion.div>
           );
         })}
+      </div>
+
+      {/* Disclosed Community Supporter / Monetag Sponsored Banner Placement */}
+      <div className="mt-12">
+        <SponsoredBannerCard
+          placement="home"
+          title="Aura Digital Community Partner & Supporter"
+          description="Explore verified partner opportunities and digital tools that help power Aura Community Act's independent open-source initiatives, 3D simulations, and music studio."
+          buttonText="Explore Partner Offer"
+        />
       </div>
     </section>
   );

@@ -270,7 +270,7 @@ export default function ReleaseFormModal({ initialRelease, onClose, onSuccess }:
         toast.success(`Release successfully updated as ${targetStatus}!`);
       } else {
         // Create
-        await musicService.createRelease(submissionData, user?.id);
+        await musicService.createRelease(submissionData, user?.uid);
         toast.success(`New release created as ${targetStatus}!`);
       }
 
@@ -508,7 +508,7 @@ export default function ReleaseFormModal({ initialRelease, onClose, onSuccess }:
                     </div>
                     <div>
                       <span className="text-sm font-semibold text-white block">
-                        {uploadingArtwork ? 'Uploading to Supabase Storage...' : 'Click to Upload Cover Artwork'}
+                        {uploadingArtwork ? 'Uploading artwork...' : 'Click to Upload Cover Artwork'}
                       </span>
                       <span className="text-xs text-white/40 block mt-1">
                         PNG, JPEG, WebP up to 10MB
@@ -590,10 +590,10 @@ export default function ReleaseFormModal({ initialRelease, onClose, onSuccess }:
                   </div>
                   <div>
                     <span className="text-sm font-semibold text-white block">
-                      {uploadingAudio ? 'Uploading audio to Supabase Storage...' : 'Click to Upload Audio File'}
+                      {uploadingAudio ? 'Uploading audio...' : 'Click to Upload Audio File'}
                     </span>
                     <span className="text-xs text-white/40 block mt-1">
-                      Direct upload to Supabase Storage (MP3, WAV, FLAC, M4A)
+                      Supported audio formats: MP3, WAV, FLAC, M4A
                     </span>
                   </div>
                   <span className="px-5 py-2.5 bg-amber-500 text-black text-xs font-bold rounded-full shadow-lg shadow-amber-500/20 hover:bg-amber-400 transition-colors">

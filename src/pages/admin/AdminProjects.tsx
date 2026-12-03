@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { supabase, Project } from '../../lib/supabase';
+import { collection, getDocs, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { db, OperationType, handleFirestoreError, normalizeTimestamps, uploadImageAsset } from '../../lib/firebase';
+import { Project } from '../../types/models';
 import { toast } from 'react-hot-toast';
-import { Plus, Edit2, Trash2, X, Image as ImageIcon, Check, Eye, EyeOff, Save, GripVertical } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Image as ImageIcon, Eye, EyeOff, GripVertical } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 
 export default function AdminProjects() {
@@ -9,6 +11,7 @@ export default function AdminProjects() {
   const [loading, setLoading] = useState(true);
   const [editingProject, setEditingProject] = useState<Partial<Project> | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchProjects();
@@ -17,15 +20,14 @@ export default function AdminProjects() {
   const fetchProjects = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('projects')
-        .select('*')
-        .order('display_order', { ascending: true });
-        
-      if (error) throw error;
-      setProjects(data || []);
+      const snap = await getDocs(collection(db, 'projects'));
+      const list = snap.docs
+        .map((d) => normalizeTimestamps(d.data()) as Project)
+        .sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
+      setProjects(list);
     } catch (err: any) {
       toast.error('Failed to load projects: ' + err.message);
+      handleFirestoreError(err, OperationType.LIST, 'projects');
     } finally {
       setLoading(false);
     }
@@ -39,26 +41,51 @@ export default function AdminProjects() {
     }
 
     try {
+      const sanitizedLinks = (editingProject.links || []).slice(0, 15).map((l) => ({
+        label: String(l.label || '').slice(0, 100),
+        url: String(l.url || '').slice(0, 500),
+      }));
+      const sanitizedTags = (editingProject.tags || []).slice(0, 20).map((t) => String(t).slice(0, 60));
+
+      const basePayload = {
+        name: editingProject.name.trim().slice(0, 150),
+        short_description: editingProject.short_description.trim().slice(0, 500),
+        description: editingProject.description ? editingProject.description.trim().slice(0, 5000) : null,
+        category: editingProject.category ? editingProject.category.trim().slice(0, 120) : null,
+        status: editingProject.status ? editingProject.status.trim().slice(0, 60) : null,
+        logo: editingProject.logo ? editingProject.logo.slice(0, 350000) : null,
+        cover_image: editingProject.cover_image ? editingProject.cover_image.slice(0, 350000) : null,
+        link: editingProject.link ? editingProject.link.trim().slice(0, 500) : null,
+        apk_link: editingProject.apk_link ? editingProject.apk_link.trim().slice(0, 500) : null,
+        verified: Boolean(editingProject.verified),
+        published: editingProject.published ?? true,
+        visible_on_home: editingProject.visible_on_home ?? true,
+        display_order: Number(editingProject.display_order ?? projects.length + 1),
+        tags: sanitizedTags,
+        links: sanitizedLinks,
+        updated_at: serverTimestamp(),
+      };
+
       if (editingProject.id) {
-        // Update
-        const { error } = await supabase
-          .from('projects')
-          .update({
-            ...editingProject,
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', editingProject.id);
-        if (error) throw error;
+        const path = `projects/${editingProject.id}`;
+        try {
+          await updateDoc(doc(db, 'projects', editingProject.id), basePayload);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, path);
+        }
         toast.success('Project updated successfully.');
       } else {
-        // Insert
-        const { error } = await supabase
-          .from('projects')
-          .insert({
-            ...editingProject,
-            display_order: projects.length + 1
+        const id = uuidv4();
+        const path = `projects/${id}`;
+        try {
+          await setDoc(doc(db, 'projects', id), {
+            id,
+            ...basePayload,
+            created_at: serverTimestamp(),
           });
-        if (error) throw error;
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, path);
+        }
         toast.success('Project created successfully.');
       }
       setEditingProject(null);
@@ -69,11 +96,15 @@ export default function AdminProjects() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this project? This cannot be undone.')) return;
+    const path = `projects/${id}`;
     try {
-      const { error } = await supabase.from('projects').delete().eq('id', id);
-      if (error) throw error;
+      try {
+        await deleteDoc(doc(db, 'projects', id));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
+      }
       toast.success('Project deleted successfully.');
+      setConfirmDeleteId(null);
       fetchProjects();
     } catch (err: any) {
       toast.error('Failed to delete project: ' + err.message);
@@ -83,24 +114,11 @@ export default function AdminProjects() {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, field: 'logo' | 'cover_image') => {
     if (!e.target.files || e.target.files.length === 0) return;
     const file = e.target.files[0];
-    
+
     setUploadingImage(true);
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${uuidv4()}.${fileExt}`;
-    const filePath = `projects/${fileName}`;
-
     try {
-      const { error: uploadError } = await supabase.storage
-        .from('project-assets')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data } = supabase.storage
-        .from('project-assets')
-        .getPublicUrl(filePath);
-
-      setEditingProject(prev => prev ? { ...prev, [field]: data.publicUrl } : null);
+      const { publicUrl } = await uploadImageAsset(file, 'projects', 800, 800, 280000);
+      setEditingProject(prev => prev ? { ...prev, [field]: publicUrl } : null);
       toast.success('Image uploaded successfully.');
     } catch (err: any) {
       toast.error('Failed to upload image: ' + err.message);
@@ -110,12 +128,16 @@ export default function AdminProjects() {
   };
 
   const toggleVisibility = async (project: Project) => {
+    const path = `projects/${project.id}`;
     try {
-      const { error } = await supabase
-        .from('projects')
-        .update({ visible_on_home: !project.visible_on_home })
-        .eq('id', project.id);
-      if (error) throw error;
+      try {
+        await updateDoc(doc(db, 'projects', project.id), {
+          visible_on_home: !project.visible_on_home,
+          updated_at: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
       fetchProjects();
     } catch (err: any) {
       toast.error('Failed to update visibility: ' + err.message);
@@ -150,26 +172,30 @@ export default function AdminProjects() {
 
   const moveProject = async (index: number, direction: -1 | 1) => {
     if (index + direction < 0 || index + direction >= projects.length) return;
-    
+
     const newProjects = [...projects];
     const temp = newProjects[index];
     newProjects[index] = newProjects[index + direction];
     newProjects[index + direction] = temp;
-    
-    // Update display_order for all to ensure consistency
+
     setProjects(newProjects);
-    
+
     try {
       for (let i = 0; i < newProjects.length; i++) {
-        await supabase
-          .from('projects')
-          .update({ display_order: i + 1 })
-          .eq('id', newProjects[i].id);
+        const path = `projects/${newProjects[i].id}`;
+        try {
+          await updateDoc(doc(db, 'projects', newProjects[i].id), {
+            display_order: i + 1,
+            updated_at: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, path);
+        }
       }
       toast.success('Order updated.');
     } catch (err: any) {
       toast.error('Failed to update order.');
-      fetchProjects(); // revert
+      fetchProjects();
     }
   };
 
@@ -353,7 +379,7 @@ export default function AdminProjects() {
                     <Edit2 className="w-4 h-4" /> Edit
                   </button>
                   <button 
-                    onClick={() => handleDelete(project.id)}
+                    onClick={() => setConfirmDeleteId(project.id)}
                     className="p-2 rounded-lg bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -364,6 +390,29 @@ export default function AdminProjects() {
           </div>
         )}
       </div>
+
+      {confirmDeleteId && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#111] border border-white/10 rounded-2xl w-full max-w-md p-6 space-y-4">
+            <h3 className="text-lg font-bold text-white">Delete Project</h3>
+            <p className="text-sm text-white/60">Are you sure you want to delete this project? This cannot be undone.</p>
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                onClick={() => setConfirmDeleteId(null)}
+                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDelete(confirmDeleteId)}
+                className="px-4 py-2 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-bold"
+              >
+                Delete Project
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

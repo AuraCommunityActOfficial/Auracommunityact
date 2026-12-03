@@ -1,8 +1,12 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { LocationSection } from "../components/Sections";
-import { Send, CheckCircle2, Mail, Copy, Check, ExternalLink } from "lucide-react";
-import { supabase } from "../lib/supabase";
+import { Send, CheckCircle2, Mail, Copy, Check, ExternalLink, MessageSquare } from "lucide-react";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
+import { db, OperationType, handleFirestoreError } from "../lib/firebase";
+import { v4 as uuidv4 } from "uuid";
 import { toast } from "react-hot-toast";
+import GoogleChatSupportHub from "../components/support/GoogleChatSupportHub";
 
 export default function Contact() {
   const [status, setStatus] = useState<"idle" | "submitting" | "success">("idle");
@@ -82,12 +86,23 @@ export default function Contact() {
     }
 
     try {
-      const { error } = await supabase.from("contact_messages").insert([{
-        name, email, subject, message
-      }]);
-      
-      if (error) throw error;
-      
+      const id = uuidv4();
+      const path = `contact_messages/${id}`;
+      try {
+        await setDoc(doc(db, "contact_messages", id), {
+          id,
+          name: name.slice(0, 120),
+          email: email.slice(0, 254),
+          subject: subject.slice(0, 200),
+          message: message.slice(0, 5000),
+          status: "unread",
+          created_at: serverTimestamp(),
+          updated_at: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+
       setStatus("success");
       toast.success("Your message has been sent successfully.");
     } catch (error: any) {
@@ -243,6 +258,34 @@ export default function Contact() {
               </button>
             </div>
           </div>
+        </div>
+
+        {/* Google Chat Help & Support Hub Section */}
+        <div className="mb-12 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-[#00F3FF]/15 border border-[#00F3FF]/40 flex items-center justify-center">
+                <MessageSquare className="w-5 h-5 text-[#00F3FF]" />
+              </div>
+              <div>
+                <h2 className="text-xl sm:text-2xl font-bold text-white">
+                  Google Chat Help &amp; Support
+                </h2>
+                <p className="text-xs sm:text-sm text-white/60">
+                  Create support spaces and chat directly with our team using Google Chat
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/support"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00F3FF]/15 hover:bg-[#00F3FF]/25 border border-[#00F3FF]/40 text-[#00F3FF] text-xs font-bold transition-colors self-start sm:self-center"
+            >
+              <span>Open Full Support Console</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <GoogleChatSupportHub />
         </div>
 
         {/* Contact Form Section */}

@@ -107,7 +107,7 @@ export default function AdminMusicStudio() {
 
   const handleDuplicate = async (release: MusicRelease) => {
     try {
-      const copy = await musicService.duplicateRelease(release, user?.id);
+      await musicService.duplicateRelease(release, user?.uid);
       toast.success(`Duplicated "${release.release_title}" as Draft!`);
       fetchReleases();
     } catch (err: any) {

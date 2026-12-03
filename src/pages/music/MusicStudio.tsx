@@ -5,6 +5,7 @@ import { musicService } from '../../lib/musicService';
 import { MusicRelease } from '../../types/music';
 import { useAudioPlayer } from '../../contexts/AudioPlayerContext';
 import { toast } from 'react-hot-toast';
+import SponsoredBannerCard from '../../components/ads/SponsoredBannerCard';
 
 export default function MusicStudio() {
   const [releases, setReleases] = useState<MusicRelease[]>([]);
@@ -188,6 +189,16 @@ export default function MusicStudio() {
               </button>
             </div>
           </div>
+        </div>
+
+        {/* Optional Monetag Sponsored Partner Promotion */}
+        <div className="mb-10">
+          <SponsoredBannerCard
+            placement="music"
+            title="Aura Music Studio Partner Supporter"
+            description="Support independent music releases and sound design. Explore exclusive partner services from verified sponsors."
+            buttonText="Explore Music Sponsor"
+          />
         </div>
 
         {/* Catalog Content */}

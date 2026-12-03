@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Cpu, Smartphone, LayoutDashboard, Monitor, ChevronRight, X, ExternalLink } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { supabase, ProjectGallery, ProjectUpdate, ProjectPerformance } from "../lib/supabase";
+import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
+import { db, OperationType, handleFirestoreError, normalizeTimestamps } from "../lib/firebase";
+import { ProjectGallery, ProjectUpdate, ProjectPerformance } from "../types/models";
 
 export default function MissionGTAMobile() {
   const [gallery, setGallery] = useState<ProjectGallery[]>([]);
@@ -18,31 +20,39 @@ export default function MissionGTAMobile() {
 
   const fetchData = async () => {
     try {
-      const { data: galleryData } = await supabase
-        .from('project_galleries')
-        .select('*')
-        .eq('project_id', 'mission-gta-mobile')
-        .order('created_at', { ascending: false });
-        
-      if (galleryData) setGallery(galleryData);
+      try {
+        const gallerySnap = await getDocs(
+          query(collection(db, "project_galleries"), where("project_id", "==", "mission-gta-mobile"))
+        );
+        const galleryData = gallerySnap.docs
+          .map((d) => normalizeTimestamps(d.data()) as ProjectGallery)
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        setGallery(galleryData);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.LIST, "project_galleries");
+      }
 
-      const { data: updatesData } = await supabase
-        .from('project_updates')
-        .select('*')
-        .eq('project_id', 'mission-gta-mobile')
-        .eq('is_published', true)
-        .order('created_at', { ascending: false });
-        
-      if (updatesData) setUpdates(updatesData);
+      try {
+        const updatesSnap = await getDocs(
+          query(collection(db, "project_updates"), where("is_published", "==", true))
+        );
+        const updatesData = updatesSnap.docs
+          .map((d) => normalizeTimestamps(d.data()) as ProjectUpdate)
+          .filter((u) => u.project_id === "mission-gta-mobile")
+          .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        setUpdates(updatesData);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.LIST, "project_updates");
+      }
 
-      const { data: perfData } = await supabase
-        .from('project_performance')
-        .select('*')
-        .eq('project_id', 'mission-gta-mobile')
-        .single();
-        
-      if (perfData) setPerformance(perfData);
-
+      try {
+        const perfSnap = await getDoc(doc(db, "project_performance", "mission-gta-mobile"));
+        if (perfSnap.exists()) {
+          setPerformance(normalizeTimestamps(perfSnap.data()) as ProjectPerformance);
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.GET, "project_performance/mission-gta-mobile");
+      }
     } catch (err) {
       console.error("Failed to fetch project data", err);
     }

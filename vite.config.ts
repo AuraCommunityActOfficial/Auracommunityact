@@ -4,8 +4,9 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const basePath = process.env.VITE_BASE_PATH || process.env.BASE_PATH || '/';
   return {
-    base: '/Auracommunityact/',
+    base: basePath,
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

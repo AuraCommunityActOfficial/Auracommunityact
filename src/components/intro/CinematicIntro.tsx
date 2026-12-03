@@ -234,25 +234,34 @@ export default function CinematicIntro({ onComplete, forceShow = false }: Cinema
     // Timeline Clock & Transitions
     const clock = new THREE.Clock();
     let assemblyFactor = 0; // 0: random, 1: assembled
+    let currentPhase: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' = 'A';
+
+    const updatePhase = (nextPhase: 'A' | 'B' | 'C' | 'D' | 'E' | 'F') => {
+      if (currentPhase !== nextPhase) {
+        currentPhase = nextPhase;
+        setPhase(nextPhase);
+      }
+    };
 
     const animate = () => {
+      if (!isMounted) return;
       animId = requestAnimationFrame(animate);
-      const elapsed = clock.getElapsedTime();
       const delta = clock.getDelta();
+      const elapsed = clock.elapsedTime;
 
       controller.update(delta);
 
       // Phase Sequence Timing
       // 0.0s - 1.2s: Phase A (Dark void & drifting particles)
       if (elapsed < 1.2) {
-        if (phase !== 'A') setPhase('A');
+        updatePhase('A');
         // Gently rotate drifting particles
         particleMesh.rotation.y = elapsed * 0.08;
         particleMesh.rotation.x = elapsed * 0.04;
       }
       // 1.2s - 2.8s: Phase B (Assembling brand mark)
       else if (elapsed < 2.8) {
-        if (phase !== 'B') setPhase('B');
+        updatePhase('B');
         assemblyFactor = Math.min((elapsed - 1.2) / 1.5, 1.0);
         // Lerp particle positions toward target brand shape with smooth cubic ease
         const ease = assemblyFactor * assemblyFactor * (3 - 2 * assemblyFactor);
@@ -276,7 +285,7 @@ export default function CinematicIntro({ onComplete, forceShow = false }: Cinema
       }
       // 2.8s - 3.8s: Phase C (Light sweep across brand mark)
       else if (elapsed < 3.8) {
-        if (phase !== 'C') setPhase('C');
+        updatePhase('C');
         const sweepProgress = (elapsed - 2.8) / 1.0;
         brandGroup.scale.set(1, 1, 1);
         solidRingMat.emissiveIntensity = 1.0 + Math.sin(sweepProgress * Math.PI) * 2.5;
@@ -286,8 +295,8 @@ export default function CinematicIntro({ onComplete, forceShow = false }: Cinema
       }
       // 3.8s - 4.8s: Phase D (Digital Character Host enters via camera dolly)
       else if (elapsed < 4.8) {
-        if (phase !== 'D') {
-          setPhase('D');
+        if (currentPhase !== 'D') {
+          updatePhase('D');
           controller.triggerWelcomeGesture();
         }
         const enterProgress = Math.min((elapsed - 3.8) / 1.0, 1.0);
@@ -301,11 +310,11 @@ export default function CinematicIntro({ onComplete, forceShow = false }: Cinema
       }
       // 4.8s - 5.8s: Phase E (Display Typography)
       else if (elapsed < 5.8) {
-        if (phase !== 'E') setPhase('E');
+        updatePhase('E');
       }
       // 5.8s+: Phase F (Interactive "ENTER AURA" Button Ready)
       else {
-        if (phase !== 'F') setPhase('F');
+        updatePhase('F');
       }
 
       renderer.render(scene, camera);
@@ -347,8 +356,8 @@ export default function CinematicIntro({ onComplete, forceShow = false }: Cinema
       {/* Top Header / Skip Control */}
       <header className="relative z-10 w-full max-w-7xl mx-auto px-6 pt-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-xl bg-black/60 border border-white/20 p-1 flex items-center justify-center">
-            <img src={siteConfig.logo} alt="Aura Logo" className="w-full h-full object-contain" />
+          <div className="w-9 h-9 rounded-xl bg-black border border-white/20 overflow-hidden flex items-center justify-center shadow-[0_0_15px_rgba(139,29,242,0.4)]">
+            <img src={siteConfig.logo} alt="Aura Logo" className="w-full h-full object-cover" />
           </div>
           <span className="font-syncopate font-bold text-xs uppercase tracking-[0.2em] text-white/80">
             Aura Experience
@@ -369,15 +378,28 @@ export default function CinematicIntro({ onComplete, forceShow = false }: Cinema
       {/* Center Cinematic Typography & Digital Host Presentation */}
       <main className="relative z-10 my-auto w-full max-w-4xl mx-auto px-6 text-center flex flex-col items-center">
         <AnimatePresence mode="wait">
-          {(phase === 'D' || phase === 'E' || phase === 'F') && (
+          {(phase === 'B' || phase === 'C' || phase === 'D' || phase === 'E' || phase === 'F') && (
             <motion.div
               key="intro-content"
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
               transition={{ duration: 0.8, ease: [0.19, 1, 0.22, 1] }}
-              className="space-y-4"
+              className="space-y-4 flex flex-col items-center"
             >
+              {/* Center Floating Aura SVG Emblem */}
+              <motion.div
+                initial={{ scale: 0.8, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ duration: 0.7 }}
+                className="relative mb-2"
+              >
+                <div className="absolute -inset-1.5 bg-gradient-to-tr from-[#4e18f7] via-[#ef1788] to-[#ffb800] rounded-2xl blur-md opacity-60 animate-pulse" />
+                <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-white/25 shadow-2xl bg-black">
+                  <img src={siteConfig.logo} alt="Aura Community ACT Logo" className="w-full h-full object-cover" />
+                </div>
+              </motion.div>
+
               {/* Eyebrow */}
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/70 border border-[#00F3FF]/40 backdrop-blur-xl shadow-[0_0_20px_rgba(0,243,255,0.25)]">
                 <span className="w-2 h-2 rounded-full bg-[#00F3FF] animate-ping" />

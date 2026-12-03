@@ -1,37 +1,39 @@
 import { useState, useEffect } from 'react';
-import { supabase, Profile } from '../lib/supabase';
-import { Star, MapPin, Briefcase, Award, ArrowRight } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db, OperationType, handleFirestoreError, normalizeTimestamps } from '../lib/firebase';
+import { PublicMember } from '../types/models';
+import { Star, MapPin, Briefcase, Award } from 'lucide-react';
+import { motion } from 'motion/react';
 
 export function MemberSpotlightSection() {
-  const [member, setMember] = useState<Profile | null>(null);
+  const [member, setMember] = useState<PublicMember | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function fetchSpotlight() {
       try {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('status', 'member')
-          .order('created_at', { ascending: true });
-        
-        if (error) throw error;
-        
-        if (data && data.length > 0) {
-          // Deterministic daily/weekly selection based on epoch time
-          // Using 7 days for weekly change
+        const q = query(collection(db, 'public_members'), where('status', '==', 'member'));
+        const snap = await getDocs(q);
+        const data = snap.docs
+          .map((d) => normalizeTimestamps(d.data()) as PublicMember)
+          .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+
+        if (data.length > 0) {
           const weekNumber = Math.floor(Date.now() / (1000 * 60 * 60 * 24 * 7));
           const featuredIndex = weekNumber % data.length;
           setMember(data[featuredIndex]);
         }
       } catch (err) {
-        console.error("Error fetching spotlight member:", err);
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'public_members');
+        } catch (loggedErr) {
+          console.warn('MemberSpotlight fallback:', loggedErr);
+        }
       } finally {
         setLoading(false);
       }
     }
-    
+
     fetchSpotlight();
   }, []);
 

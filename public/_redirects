@@ -1,0 +1,6 @@
+/sitemap.xml    /sitemap.xml    200
+/sitemap.txt    /sitemap.txt    200
+/robots.txt     /robots.txt     200
+/ads.txt            /ads.txt            200
+/.well-known/discord /.well-known/discord 200
+/*                  /index.html         200

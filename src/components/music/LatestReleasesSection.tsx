@@ -6,7 +6,8 @@ import {
 } from 'lucide-react';
 import { MusicRelease } from '../../types/music';
 import { musicService } from '../../lib/musicService';
-import { supabase } from '../../lib/supabase';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { db, OperationType, handleFirestoreError } from '../../lib/firebase';
 import { useAudioPlayer } from '../../contexts/AudioPlayerContext';
 
 export default function LatestReleasesSection() {
@@ -53,22 +54,21 @@ export default function LatestReleasesSection() {
   useEffect(() => {
     fetchPublishedReleases();
 
-    // 1. Supabase Realtime Subscription
-    let channel: any = null;
-    try {
-      channel = supabase
-        .channel('public:music_releases_homepage')
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'music_releases' },
-          () => {
-            fetchPublishedReleases();
-          }
-        )
-        .subscribe();
-    } catch (e) {
-      // realtime setup notice
-    }
+    // 1. Firestore Realtime Listener for published releases
+    const q = query(collection(db, 'music_releases'), where('status', '==', 'published'));
+    const unsubscribeFirestore = onSnapshot(
+      q,
+      () => {
+        fetchPublishedReleases();
+      },
+      (err) => {
+        try {
+          handleFirestoreError(err, OperationType.LIST, 'music_releases');
+        } catch (loggedErr) {
+          console.warn('LatestReleasesSection realtime listener fallback:', loggedErr);
+        }
+      }
+    );
 
     // 2. Custom local event listener for immediate same-session/admin tab updates
     const handleReleaseUpdated = () => {
@@ -96,11 +96,7 @@ export default function LatestReleasesSection() {
     }, 30000);
 
     return () => {
-      if (channel) {
-        try {
-          supabase.removeChannel(channel);
-        } catch (e) {}
-      }
+      unsubscribeFirestore();
       window.removeEventListener('aura:music-release-updated', handleReleaseUpdated);
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('focus', handleFocus);

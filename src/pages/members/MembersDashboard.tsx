@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { Navigate, Link } from 'react-router-dom';
-import { supabase, Event } from '../../lib/supabase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db, OperationType, handleFirestoreError, normalizeTimestamps } from '../../lib/firebase';
+import { Event } from '../../types/models';
 import { BookOpen, Calendar as CalendarIcon, MessageSquare, Download, MapPin, Clock, ArrowRight } from 'lucide-react';
 
 export default function MembersDashboard() {
@@ -13,26 +15,39 @@ export default function MembersDashboard() {
     async function fetchRSVPs() {
       if (user && profile?.status === 'member') {
         try {
-          // Fetch events the user has RSVPed to
-          const { data, error } = await supabase
-            .from('event_rsvps')
-            .select('event_id, events(*)')
-            .eq('user_id', user.id);
-            
-          if (error) throw error;
-          
-          if (data) {
-            // Map the joined data to just the events array
-            const events = data.map((item: any) => item.events).filter(Boolean);
-            // Sort by date manually as we can't easily order nested selections
-            events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-            setRsvpedEvents(events);
+          let rsvpEventIds = new Set<string>();
+          try {
+            const rsvpsSnap = await getDocs(
+              query(collection(db, 'event_rsvps'), where('user_id', '==', user.uid))
+            );
+            rsvpEventIds = new Set(rsvpsSnap.docs.map((d) => d.data().event_id as string));
+          } catch (err) {
+            handleFirestoreError(err, OperationType.LIST, 'event_rsvps');
+          }
+
+          if (rsvpEventIds.size > 0) {
+            try {
+              const eventsSnap = await getDocs(
+                query(collection(db, 'events'), where('title', '>=', ''))
+              );
+              const matchedEvents = eventsSnap.docs
+                .map((d) => normalizeTimestamps(d.data()) as Event)
+                .filter((ev) => rsvpEventIds.has(ev.id))
+                .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+              setRsvpedEvents(matchedEvents);
+            } catch (err) {
+              handleFirestoreError(err, OperationType.LIST, 'events');
+            }
+          } else {
+            setRsvpedEvents([]);
           }
         } catch (err) {
-          console.error("Error fetching RSVPs:", err);
+          console.error('Error fetching RSVPs:', err);
         } finally {
           setLoadingEvents(false);
         }
+      } else {
+        setLoadingEvents(false);
       }
     }
     fetchRSVPs();

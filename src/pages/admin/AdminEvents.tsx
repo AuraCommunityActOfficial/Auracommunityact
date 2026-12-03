@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
-import { supabase, Event } from '../../lib/supabase';
+import { collection, query, where, getDocs, doc, setDoc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { db, OperationType, handleFirestoreError, normalizeTimestamps } from '../../lib/firebase';
+import { Event } from '../../types/models';
+import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'react-hot-toast';
 import { Plus, Edit2, Trash2, X } from 'lucide-react';
 
@@ -8,6 +11,7 @@ export default function AdminEvents() {
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [currentEvent, setCurrentEvent] = useState<Partial<Event>>({});
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchEvents();
@@ -16,11 +20,14 @@ export default function AdminEvents() {
   const fetchEvents = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase.from('events').select('*').order('date', { ascending: true });
-      if (error) throw error;
-      setEvents(data || []);
+      const snap = await getDocs(query(collection(db, 'events'), where('title', '>=', '')));
+      const list = snap.docs
+        .map((d) => normalizeTimestamps(d.data()) as Event)
+        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+      setEvents(list);
     } catch (err: any) {
       toast.error(err.message || 'Error fetching events');
+      handleFirestoreError(err, OperationType.LIST, 'events');
     } finally {
       setLoading(false);
     }
@@ -29,13 +36,37 @@ export default function AdminEvents() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const safePayload = {
+        title: (currentEvent.title || '').trim().slice(0, 200),
+        date: (currentEvent.date || '').trim().slice(0, 60),
+        time: (currentEvent.time || '').trim().slice(0, 60),
+        location: (currentEvent.location || '').trim().slice(0, 200),
+        category: (currentEvent.category || '').trim().slice(0, 80),
+        description: (currentEvent.description || '').trim().slice(0, 2000),
+        image: currentEvent.image?.trim() ? currentEvent.image.trim().slice(0, 1000) : null,
+        updated_at: serverTimestamp(),
+      };
+
       if (currentEvent.id) {
-        const { error } = await supabase.from('events').update(currentEvent).eq('id', currentEvent.id);
-        if (error) throw error;
+        const path = `events/${currentEvent.id}`;
+        try {
+          await updateDoc(doc(db, 'events', currentEvent.id), safePayload);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, path);
+        }
         toast.success('Event updated successfully');
       } else {
-        const { error } = await supabase.from('events').insert([currentEvent]);
-        if (error) throw error;
+        const id = uuidv4();
+        const path = `events/${id}`;
+        try {
+          await setDoc(doc(db, 'events', id), {
+            id,
+            ...safePayload,
+            created_at: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, path);
+        }
         toast.success('Event added successfully');
       }
       setIsEditing(false);
@@ -47,11 +78,15 @@ export default function AdminEvents() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this event?')) return;
+    const path = `events/${id}`;
     try {
-      const { error } = await supabase.from('events').delete().eq('id', id);
-      if (error) throw error;
+      try {
+        await deleteDoc(doc(db, 'events', id));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
+      }
       toast.success('Event deleted successfully');
+      setConfirmDeleteId(null);
       fetchEvents();
     } catch (err: any) {
       toast.error(err.message || 'Error deleting event');
@@ -88,7 +123,7 @@ export default function AdminEvents() {
                 <Edit2 className="w-3 h-3" /> Edit
               </button>
               <button
-                onClick={() => handleDelete(event.id)}
+                onClick={() => setConfirmDeleteId(event.id)}
                 className="flex items-center gap-1 px-3 py-1 bg-red-500/20 hover:bg-red-500/30 text-red-400 text-sm rounded transition-colors flex-1 justify-center"
               >
                 <Trash2 className="w-3 h-3" /> Delete
@@ -203,6 +238,29 @@ export default function AdminEvents() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {confirmDeleteId && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-[#111] border border-white/10 rounded-2xl w-full max-w-md p-6 space-y-4">
+            <h3 className="text-lg font-bold text-white">Delete Event</h3>
+            <p className="text-sm text-white/60">Are you sure you want to delete this event? This action cannot be undone.</p>
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                onClick={() => setConfirmDeleteId(null)}
+                className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDelete(confirmDeleteId)}
+                className="px-4 py-2 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-bold"
+              >
+                Delete Event
+              </button>
+            </div>
           </div>
         </div>
       )}

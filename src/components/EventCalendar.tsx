@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Calendar as CalendarIcon, Clock, MapPin, ArrowRight, Check } from 'lucide-react';
-import { supabase, Event } from '../lib/supabase';
+import { collection, query, where, getDocs, doc, setDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { db, OperationType, handleFirestoreError, normalizeTimestamps } from '../lib/firebase';
+import { Event } from '../types/models';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
@@ -17,27 +19,34 @@ export function EventCalendar() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const { data: eventsData, error: eventsError } = await supabase
-          .from('events')
-          .select('*')
-          .order('date', { ascending: true });
-        
-        if (eventsError) throw eventsError;
-        if (eventsData) setEvents(eventsData);
+        try {
+          const eventsSnap = await getDocs(
+            query(collection(db, 'events'), where('title', '>=', ''))
+          );
+          const eventsData = eventsSnap.docs
+            .map((d) => normalizeTimestamps(d.data()) as Event)
+            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+          setEvents(eventsData);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.LIST, 'events');
+        }
 
         if (user) {
-          const { data: rsvpsData, error: rsvpsError } = await supabase
-            .from('event_rsvps')
-            .select('event_id')
-            .eq('user_id', user.id);
-          
-          if (rsvpsError) throw rsvpsError;
-          if (rsvpsData) {
-            setRsvps(new Set(rsvpsData.map(r => r.event_id)));
+          try {
+            const rsvpsQuery = query(
+              collection(db, 'event_rsvps'),
+              where('user_id', '==', user.uid)
+            );
+            const rsvpsSnap = await getDocs(rsvpsQuery);
+            setRsvps(new Set(rsvpsSnap.docs.map((d) => d.data().event_id as string)));
+          } catch (err) {
+            handleFirestoreError(err, OperationType.LIST, 'event_rsvps');
           }
+        } else {
+          setRsvps(new Set());
         }
       } catch (err: any) {
-        console.error("Error fetching events:", err);
+        console.error('Error fetching events:', err);
       } finally {
         setLoading(false);
       }
@@ -53,34 +62,37 @@ export function EventCalendar() {
     }
 
     const isRSVPed = rsvps.has(eventId);
+    const rsvpId = `${eventId}_${user.uid}`;
+    const rsvpPath = `event_rsvps/${rsvpId}`;
     setRsvpLoading(eventId);
 
     try {
       if (isRSVPed) {
-        // Cancel RSVP
-        const { error } = await supabase
-          .from('event_rsvps')
-          .delete()
-          .eq('event_id', eventId)
-          .eq('user_id', user.id);
-        
-        if (error) throw error;
-        
-        setRsvps(prev => {
+        try {
+          await deleteDoc(doc(db, 'event_rsvps', rsvpId));
+        } catch (err) {
+          handleFirestoreError(err, OperationType.DELETE, rsvpPath);
+        }
+
+        setRsvps((prev) => {
           const newSet = new Set(prev);
           newSet.delete(eventId);
           return newSet;
         });
         toast.success('RSVP cancelled');
       } else {
-        // Add RSVP
-        const { error } = await supabase
-          .from('event_rsvps')
-          .insert([{ event_id: eventId, user_id: user.id }]);
-        
-        if (error) throw error;
-        
-        setRsvps(prev => {
+        try {
+          await setDoc(doc(db, 'event_rsvps', rsvpId), {
+            id: rsvpId,
+            event_id: eventId,
+            user_id: user.uid,
+            created_at: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, rsvpPath);
+        }
+
+        setRsvps((prev) => {
           const newSet = new Set(prev);
           newSet.add(eventId);
           return newSet;

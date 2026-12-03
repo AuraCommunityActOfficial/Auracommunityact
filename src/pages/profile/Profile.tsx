@@ -1,24 +1,31 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { supabase } from '../../lib/supabase';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db, DEFAULT_AURA_APPS, OperationType, handleFirestoreError, normalizeTimestamps } from '../../lib/firebase';
+import { MemberAppAccess } from '../../types/models';
 import { Navigate, Link } from 'react-router-dom';
 import { User as UserIcon, Calendar, MapPin, Briefcase, Mail, AppWindow } from 'lucide-react';
 
 export default function Profile() {
   const { user, profile, loading } = useAuth();
-  const [appAccess, setAppAccess] = useState<any[]>([]);
+  const [appAccess, setAppAccess] = useState<MemberAppAccess[]>([]);
 
   useEffect(() => {
-    if (user && profile?.status === 'member') {
-      supabase
-        .from('member_app_access')
-        .select('*, aura_apps(*)')
-        .eq('member_id', user.id)
-        .eq('status', 'active')
-        .then(({ data }) => {
-          if (data) setAppAccess(data);
-        });
+    async function fetchAppAccess() {
+      if (user && profile?.status === 'member') {
+        try {
+          const q = query(collection(db, 'member_app_access'), where('member_id', '==', user.uid));
+          const snap = await getDocs(q);
+          const list = snap.docs
+            .map((d) => normalizeTimestamps(d.data()) as MemberAppAccess)
+            .filter((item) => item.status === 'active');
+          setAppAccess(list);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.LIST, 'member_app_access');
+        }
+      }
     }
+    fetchAppAccess();
   }, [user, profile]);
 
   if (loading) {
@@ -109,7 +116,7 @@ export default function Profile() {
                 </li>
                 <li className="flex items-center gap-3">
                   <Calendar className="w-5 h-5 text-amber-500" />
-                  Joined {new Date(user.created_at || profile.created_at).toLocaleDateString()}
+                  Joined {new Date(user.metadata?.creationTime || profile.created_at).toLocaleDateString()}
                 </li>
               </ul>
             </div>
@@ -123,12 +130,19 @@ export default function Profile() {
               </h3>
               <div className="flex flex-wrap gap-3">
                 {appAccess.length > 0 ? (
-                  appAccess.map(a => (
-                    <div key={a.id} className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 rounded-xl">
-                      <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"></div>
-                      <span className="text-white font-medium">{a.aura_apps?.name}</span>
-                    </div>
-                  ))
+                  appAccess.map((a) => {
+                    const resolvedName =
+                      a.app_name ||
+                      a.aura_apps?.name ||
+                      DEFAULT_AURA_APPS.find((app) => app.id === a.app_id)?.name ||
+                      a.app_id;
+                    return (
+                      <div key={a.id} className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 rounded-xl">
+                        <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]"></div>
+                        <span className="text-white font-medium">{resolvedName}</span>
+                      </div>
+                    );
+                  })
                 ) : (
                   <p className="text-white/40 italic text-sm">No working apps have been assigned yet.</p>
                 )}

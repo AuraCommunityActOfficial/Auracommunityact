@@ -12,15 +12,21 @@
   "categories": ["music", "entertainment", "community"],
   "icons": [
     {
-      "src": "https://qxoqflrqpwlythgqmjtq.supabase.co/storage/v1/object/public/app-icons/20260716_092212.png",
-      "sizes": "192x192",
-      "type": "image/png",
+      "src": "/aura-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "https://qxoqflrqpwlythgqmjtq.supabase.co/storage/v1/object/public/app-icons/20260716_092212.png",
+      "src": "/aura-logo.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/aura-logo.svg",
       "sizes": "512x512",
-      "type": "image/png",
+      "type": "image/svg+xml",
       "purpose": "any"
     }
   ]

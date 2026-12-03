@@ -5,6 +5,7 @@ import {
   Compass, RotateCw, CheckCircle2, Award, Sparkles, 
   HelpCircle, RefreshCw, Layers, ShieldCheck, Flame
 } from 'lucide-react';
+import SponsoredBadgeButton from '../ads/SponsoredBadgeButton';
 
 interface PuzzleState {
   yawLocked: boolean;
@@ -32,6 +33,7 @@ export default function AuraPuzzleExperience() {
 
   const [activeMode, setActiveMode] = useState<'resonator' | 'fragments'>('resonator');
   const [showHelp, setShowHelp] = useState(false);
+  const [hasWebGL, setHasWebGL] = useState(true);
   const [achievements, setAchievements] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('aura_puzzle_achievements');
@@ -169,16 +171,22 @@ export default function AuraPuzzleExperience() {
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 50);
     camera.position.set(0, 0, 7.5);
 
-    // 3. Renderer
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: true,
-      powerPreference: 'high-performance',
-    });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    container.appendChild(renderer.domElement);
+    // 3. Renderer (guarded so WebGL failures never crash the page)
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      container.appendChild(renderer.domElement);
+    } catch {
+      setHasWebGL(false);
+      return;
+    }
 
     // 4. Lights
     const ambientLight = new THREE.AmbientLight(0x0e111a, 1.2);
@@ -434,6 +442,11 @@ export default function AuraPuzzleExperience() {
                 </span>
               </div>
               <div className="flex items-center gap-2">
+                <SponsoredBadgeButton
+                  placement="puzzles"
+                  variant="compact"
+                  label="Supporter Link"
+                />
                 <button
                   onClick={handleReset}
                   className="p-1.5 rounded-lg bg-white/5 hover:bg-white/15 text-white/70 hover:text-white transition flex items-center gap-1 text-xs font-mono"
@@ -457,8 +470,18 @@ export default function AuraPuzzleExperience() {
               ref={containerRef} 
               className="w-full h-[360px] sm:h-[440px] rounded-2xl bg-gradient-to-b from-white/[0.04] to-black/80 border border-white/10 relative cursor-grab active:cursor-grabbing touch-none overflow-hidden shadow-inner flex items-center justify-center"
             >
+              {!hasWebGL && (
+                <div className="p-6 text-center max-w-xs space-y-2">
+                  <Sparkles className="w-8 h-8 text-[#00F3FF] mx-auto" />
+                  <p className="text-sm font-semibold text-white">3D WebGL Preview Unavailable</p>
+                  <p className="text-xs text-white/60">
+                    Your browser or device currently has WebGL disabled. The rest of Aura Community ACT works normally.
+                  </p>
+                </div>
+              )}
+
               {/* Interaction Hint Overlay */}
-              {!puzzleState.solved && (
+              {hasWebGL && !puzzleState.solved && (
                 <div className="absolute bottom-3 left-3 z-10 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-black/60 backdrop-blur-md border border-white/10 pointer-events-none text-[11px] font-mono text-white/60">
                   <RotateCw className="w-3.5 h-3.5 text-[#00F3FF] animate-spin" />
                   <span>Drag 3D Core to align node rings</span>

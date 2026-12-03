@@ -3,24 +3,17 @@ import path from 'path';
 import fs from 'fs';
 import cors from 'cors';
 import multer from 'multer';
-import axios from 'axios';
-import FormData from 'form-data';
 import * as dotenv from 'dotenv';
 import { createServer as createViteServer } from 'vite';
-import { createClient } from '@supabase/supabase-js';
 import { v4 as uuidv4 } from 'uuid';
+import { GoogleGenAI } from '@google/genai';
 
 dotenv.config();
 
 const app = express();
 const PORT = 3000;
 
-// Supabase server instance
-const supabaseUrl = process.env.VITE_SUPABASE_URL;
-const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY;
-const supabase = (supabaseUrl && supabaseKey) ? createClient(supabaseUrl, supabaseKey) : null;
-
-// Local fallback database file path for music releases
+// Local storage database file path for music releases fallback
 const DATA_DIR = path.join(process.cwd(), 'data');
 const RELEASES_FILE = path.join(DATA_DIR, 'music_releases.json');
 
@@ -63,8 +56,6 @@ function writeLocalReleases(releases: any[]): void {
 // Background Task: Auto-publish scheduled releases whose release time has arrived
 async function checkAndPublishScheduledReleases() {
   const now = new Date();
-
-  // 1. Check local store
   const localReleases = readLocalReleases();
   let changedLocal = false;
   for (const rel of localReleases) {
@@ -81,29 +72,6 @@ async function checkAndPublishScheduledReleases() {
   if (changedLocal) {
     writeLocalReleases(localReleases);
   }
-
-  // 2. Check Supabase table if accessible
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('music_releases')
-        .select('*')
-        .eq('status', 'scheduled')
-        .lte('scheduled_for', now.toISOString());
-
-      if (!error && data && data.length > 0) {
-        for (const rel of data) {
-          await supabase
-            .from('music_releases')
-            .update({ status: 'published', updated_at: now.toISOString() })
-            .eq('id', rel.id);
-          console.log(`[Scheduler Supabase] Auto-published release: "${rel.release_title}" (${rel.id})`);
-        }
-      }
-    } catch (e) {
-      // Supabase table may not exist yet or network issue, silently continue
-    }
-  }
 }
 
 // Run auto-publisher every 20 seconds
@@ -113,53 +81,54 @@ app.use(cors());
 app.use(express.json());
 
 // Set up multer for file uploads (in-memory)
-const upload = multer({ 
+const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 50 * 1024 * 1024 // 50MB limit
-  }
+    fileSize: 50 * 1024 * 1024, // 50MB limit
+  },
 });
 
 // API Routes
 
-import { GoogleGenAI } from '@google/genai';
+app.post(
+  '/api/ai/generate',
+  (req, res, next) => {
+    upload.single('image')(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({ error: 'File upload error', details: err.message });
+      }
+      next();
+    });
+  },
+  async (req, res) => {
+    try {
+      const apiKey = process.env.KITS_AI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) {
+        return res.status(500).json({ error: 'Aura AI is temporarily unavailable (Missing API Key)' });
+      }
 
-app.post('/api/ai/generate', (req, res, next) => {
-  upload.single('image')(req, res, (err) => {
-    if (err) {
-      return res.status(400).json({ error: 'File upload error', details: err.message });
-    }
-    next();
-  });
-}, async (req, res) => {
-  try {
-    const apiKey = process.env.KITS_AI_API_KEY?.trim();
-    if (!apiKey) {
-      return res.status(500).json({ error: 'Aura AI is temporarily unavailable (Missing API Key)' });
-    }
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
 
-    const ai = new GoogleGenAI({ 
-      apiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build'
+      let messages: any[] = [];
+      if (req.body.messages) {
+        try {
+          messages = JSON.parse(req.body.messages);
+        } catch (e) {
+          console.error('Failed to parse messages');
         }
       }
-    });
-    
-    let messages = [];
-    if (req.body.messages) {
-      try {
-        messages = JSON.parse(req.body.messages);
-      } catch (e) {
-        console.error("Failed to parse messages");
-      }
-    }
-    
-    const latestMessage = req.body.message || '';
-    const file = req.file;
 
-    const systemInstruction = `You are Aura AI, your intelligent assistant for the Aura Community ACT ecosystem.
+      const latestMessage = req.body.message || '';
+      const file = req.file;
+
+      const systemInstruction = `You are Aura AI, your intelligent assistant for the Aura Community ACT ecosystem.
 Owner: Shaan Mohammad.
 Aura Community ACT: Ecosystem of projects, community, support.
 Aura Learning: Education platform, videos, books.
@@ -173,55 +142,54 @@ Guidelines:
 4. Support general questions too (Programming, Tech, Education, etc.).
 5. Automatically respond in the user's language (Hindi, Hinglish, English). Example: If user asks in Hinglish, reply in Hinglish.`;
 
-    const contents = messages.map((m) => ({
-      role: m.role === 'user' ? 'user' : 'model',
-      parts: [{ text: m.content }]
-    }));
+      const contents: any[] = messages.map((m) => ({
+        role: m.role === 'user' ? 'user' : 'model',
+        parts: [{ text: m.content }],
+      }));
 
-    const latestParts = [];
-    if (latestMessage) {
-      latestParts.push({ text: latestMessage });
-    }
-    
-    if (file) {
-       latestParts.push({
-         inlineData: {
-           data: file.buffer.toString('base64'),
-           mimeType: file.mimetype
-         }
-       });
-    }
-    
-    // Ensure we don't send an empty user turn
-    if (latestParts.length > 0) {
-      contents.push({ role: 'user', parts: latestParts });
-    }
+      const latestParts: any[] = [];
+      if (latestMessage) {
+        latestParts.push({ text: latestMessage });
+      }
 
-    const response = await ai.models.generateContent({
+      if (file) {
+        latestParts.push({
+          inlineData: {
+            data: file.buffer.toString('base64'),
+            mimeType: file.mimetype,
+          },
+        });
+      }
+
+      if (latestParts.length > 0) {
+        contents.push({ role: 'user', parts: latestParts });
+      }
+
+      const response = await ai.models.generateContent({
         model: 'gemini-3.8-flash',
         contents,
         config: {
-            systemInstruction: { parts: [{ text: systemInstruction }] }
-        }
-    });
+          systemInstruction: { parts: [{ text: systemInstruction }] },
+        },
+      });
 
-    res.json({ text: response.text });
-  } catch (error) {
-    console.error('Gemini API Error:', error);
-    res.status(500).json({ 
-      error: 'Failed to generate response. Please try again.',
-      details: error.message 
-    });
+      res.json({ text: response.text });
+    } catch (error: any) {
+      console.error('Gemini API Error:', error);
+      res.status(500).json({
+        error: 'Failed to generate response. Please try again.',
+        details: error.message,
+      });
+    }
   }
-});
-
+);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
 // ==========================================
-// AURA MUSIC STUDIO API ROUTES
+// AURA MUSIC STUDIO LOCAL & UPLOAD API ROUTES
 // ==========================================
 
 // 1. Get Releases (Admin or Public)
@@ -229,30 +197,8 @@ app.get('/api/music/releases', async (req, res) => {
   const isAdmin = req.query.admin === 'true';
   const now = new Date();
 
-  // Try Supabase first
-  if (supabase) {
-    try {
-      let query = supabase.from('music_releases').select('*');
-      if (!isAdmin) {
-        query = query.eq('status', 'published').order('release_date', { ascending: false });
-      } else {
-        query = query.order('created_at', { ascending: false });
-      }
-
-      const { data, error } = await query;
-      if (!error && data) {
-        // Filter or auto-publish scheduled if needed
-        return res.json(data);
-      }
-    } catch (e) {
-      // Table may not exist yet, fallback to local store
-    }
-  }
-
-  // Fallback to local store
   let releases = readLocalReleases();
-  
-  // Check auto-publish on the fly
+
   let changed = false;
   for (const rel of releases) {
     if (rel.status === 'scheduled' && rel.scheduled_for && new Date(rel.scheduled_for) <= now) {
@@ -264,10 +210,14 @@ app.get('/api/music/releases', async (req, res) => {
   if (changed) writeLocalReleases(releases);
 
   if (!isAdmin) {
-    releases = releases.filter(r => r.status === 'published');
+    releases = releases.filter((r) => r.status === 'published');
     releases.sort((a, b) => new Date(b.release_date).getTime() - new Date(a.release_date).getTime());
   } else {
-    releases.sort((a, b) => new Date(b.created_at || b.updated_at).getTime() - new Date(a.created_at || a.updated_at).getTime());
+    releases.sort(
+      (a, b) =>
+        new Date(b.created_at || b.updated_at).getTime() -
+        new Date(a.created_at || a.updated_at).getTime()
+    );
   }
 
   return res.json(releases);
@@ -278,19 +228,8 @@ app.get('/api/music/releases/:id', async (req, res) => {
   const { id } = req.params;
   const now = new Date();
 
-  if (supabase) {
-    try {
-      const { data, error } = await supabase.from('music_releases').select('*').eq('id', id).maybeSingle();
-      if (!error && data) {
-        return res.json(data);
-      }
-    } catch (e) {
-      // fallback
-    }
-  }
-
   const releases = readLocalReleases();
-  const found = releases.find(r => r.id === id);
+  const found = releases.find((r) => r.id === id);
   if (!found) {
     return res.status(404).json({ error: 'Release not found' });
   }
@@ -348,22 +287,9 @@ app.post('/api/music/releases', async (req, res) => {
       updated_at: new Date().toISOString(),
     };
 
-    // Save to local store
     const localReleases = readLocalReleases();
     localReleases.unshift(releaseData);
     writeLocalReleases(localReleases);
-
-    // Also attempt Supabase insert if available
-    if (supabase) {
-      try {
-        const { error } = await supabase.from('music_releases').insert(releaseData);
-        if (error) {
-          console.warn('Supabase insert notice (table might not exist yet):', error.message);
-        }
-      } catch (err) {
-        // local store already saved
-      }
-    }
 
     return res.status(201).json(releaseData);
   } catch (err: any) {
@@ -381,32 +307,13 @@ app.put('/api/music/releases/:id', async (req, res) => {
       updated_at: new Date().toISOString(),
     };
 
-    // Update local store
     const localReleases = readLocalReleases();
-    const index = localReleases.findIndex(r => r.id === id);
+    const index = localReleases.findIndex((r) => r.id === id);
     let updatedObj = null;
     if (index !== -1) {
       localReleases[index] = { ...localReleases[index], ...updates };
       updatedObj = localReleases[index];
       writeLocalReleases(localReleases);
-    }
-
-    // Also attempt Supabase update
-    if (supabase) {
-      try {
-        const { data, error } = await supabase
-          .from('music_releases')
-          .update(updates)
-          .eq('id', id)
-          .select()
-          .maybeSingle();
-
-        if (!error && data) {
-          updatedObj = data;
-        }
-      } catch (err) {
-        // fallback
-      }
     }
 
     if (!updatedObj) {
@@ -424,20 +331,9 @@ app.put('/api/music/releases/:id', async (req, res) => {
 app.delete('/api/music/releases/:id', async (req, res) => {
   try {
     const { id } = req.params;
-
-    // Delete from local store
     const localReleases = readLocalReleases();
-    const filtered = localReleases.filter(r => r.id !== id);
+    const filtered = localReleases.filter((r) => r.id !== id);
     writeLocalReleases(filtered);
-
-    // Also attempt Supabase delete
-    if (supabase) {
-      try {
-        await supabase.from('music_releases').delete().eq('id', id);
-      } catch (err) {
-        // ignore
-      }
-    }
 
     return res.json({ success: true, message: 'Release deleted successfully' });
   } catch (err: any) {
@@ -446,99 +342,88 @@ app.delete('/api/music/releases/:id', async (req, res) => {
   }
 });
 
-// 6. Direct Storage Upload Proxy (Audio / Artwork)
-app.post('/api/music/upload', (req, res, next) => {
-  upload.single('file')(req, res, (err) => {
-    if (err) {
-      return res.status(400).json({ error: 'File upload error: ' + err.message });
-    }
-    next();
-  });
-}, async (req, res) => {
-  try {
-    const file = req.file;
-    const fileType = req.body.type || 'artwork'; // 'artwork' or 'audio'
-
-    if (!file) {
-      return res.status(400).json({ error: 'No file provided' });
-    }
-
-    const fileExt = path.extname(file.originalname).replace('.', '') || (fileType === 'artwork' ? 'jpg' : 'mp3');
-    const fileName = `${uuidv4()}.${fileExt}`;
-    const storagePath = `music/${fileType}/${fileName}`;
-
-    if (supabase) {
-      // Try 'music' bucket, then 'project-assets', then 'app-icons'
-      const candidateBuckets = ['project-assets', 'app-icons', 'music'];
-      for (const bucket of candidateBuckets) {
-        try {
-          const { data, error } = await supabase.storage
-            .from(bucket)
-            .upload(storagePath, file.buffer, {
-              contentType: file.mimetype,
-              upsert: true,
-            });
-
-          if (!error && data) {
-            const pubRes = supabase.storage.from(bucket).getPublicUrl(storagePath);
-            return res.json({
-              publicUrl: pubRes.data.publicUrl,
-              storagePath: `${bucket}/${storagePath}`,
-              bucket,
-            });
-          }
-        } catch (e) {
-          // try next bucket
-        }
+// 6. Direct Static Upload Proxy (Artwork / Audio)
+app.post(
+  '/api/music/upload',
+  (req, res, next) => {
+    upload.single('file')(req, res, (err) => {
+      if (err) {
+        return res.status(400).json({ error: 'File upload error: ' + err.message });
       }
-    }
-
-    // Local static fallback in public folder if Supabase storage is completely offline
-    const localUploadsDir = path.join(process.cwd(), 'public', 'uploads', fileType);
-    if (!fs.existsSync(localUploadsDir)) {
-      fs.mkdirSync(localUploadsDir, { recursive: true });
-    }
-    const localFilePath = path.join(localUploadsDir, fileName);
-    fs.writeFileSync(localFilePath, file.buffer);
-
-    const publicUrl = `/uploads/${fileType}/${fileName}`;
-    return res.json({
-      publicUrl,
-      storagePath: `local/${fileType}/${fileName}`,
+      next();
     });
-  } catch (err: any) {
-    console.error('Upload Error:', err);
-    return res.status(500).json({ error: err.message || 'Upload failed' });
-  }
-});
+  },
+  async (req, res) => {
+    try {
+      const file = req.file;
+      const fileType = (req.body.type || 'artwork').replace(/[^a-zA-Z0-9_-]/g, '');
 
-// AI Chat Endpoint
+      if (!file) {
+        return res.status(400).json({ error: 'No file provided' });
+      }
+
+      const fileExt =
+        path.extname(file.originalname).replace('.', '') ||
+        (fileType === 'artwork' || fileType === 'projects' || fileType === 'mission-gta'
+          ? 'jpg'
+          : 'mp3');
+      const fileName = `${uuidv4()}.${fileExt}`;
+
+      const localUploadsDir = path.join(process.cwd(), 'public', 'uploads', fileType);
+      if (!fs.existsSync(localUploadsDir)) {
+        fs.mkdirSync(localUploadsDir, { recursive: true });
+      }
+      const localFilePath = path.join(localUploadsDir, fileName);
+      fs.writeFileSync(localFilePath, file.buffer);
+
+      const publicUrl = `/uploads/${fileType}/${fileName}`;
+      return res.json({
+        publicUrl,
+        storagePath: `local/${fileType}/${fileName}`,
+      });
+    } catch (err: any) {
+      console.error('Upload Error:', err);
+      return res.status(500).json({ error: err.message || 'Upload failed' });
+    }
+  }
+);
 
 // Global error handler for API routes
-app.use('/api', (err, req, res, next) => {
+app.use('/api', (err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
   console.error('API Error:', err);
   res.status(err.status || 500).json({
-    error: err.message || 'Internal Server Error'
+    error: err.message || 'Internal Server Error',
   });
 });
 
 async function startServer() {
+  // Explicitly serve /.well-known/discord as exact plain text without authentication
+  app.get('/.well-known/discord', (req, res) => {
+    const prodFile = path.join(process.cwd(), 'dist', '.well-known', 'discord');
+    const pubFile = path.join(process.cwd(), 'public', '.well-known', 'discord');
+    const targetFile = fs.existsSync(prodFile) ? prodFile : pubFile;
+    if (fs.existsSync(targetFile)) {
+      res.type('text/plain; charset=utf-8');
+      return res.send(fs.readFileSync(targetFile, 'utf8'));
+    }
+    return res.status(404).type('text/plain').send('Not Found');
+  });
 
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
-      appType: "spa",
+      appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, { dotfiles: 'allow' }));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
 }

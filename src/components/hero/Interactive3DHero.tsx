@@ -65,12 +65,12 @@ export default function Interactive3DHero() {
           transition={{ duration: 0.7, delay: 0.1, ease: [0.19, 1, 0.22, 1] }}
           className="relative group"
         >
-          <div className="absolute -inset-1 bg-gradient-to-r from-[#00F3FF] via-[#FF00C1] to-[#94FF00] rounded-2xl blur-md opacity-40 group-hover:opacity-75 transition duration-500 animate-pulse" />
-          <div className="relative w-16 h-16 sm:w-20 sm:h-20 bg-black/85 backdrop-blur-2xl border border-white/20 rounded-2xl p-2.5 shadow-2xl flex items-center justify-center">
+          <div className="absolute -inset-1 bg-gradient-to-r from-[#4e18f7] via-[#ef1788] to-[#ffb800] rounded-2xl blur-md opacity-50 group-hover:opacity-80 transition duration-500 animate-pulse" />
+          <div className="relative w-16 h-16 sm:w-20 sm:h-20 bg-black backdrop-blur-2xl border border-white/20 rounded-2xl overflow-hidden shadow-2xl flex items-center justify-center">
             <img 
               src={siteConfig.logo} 
               alt="Aura Community Act Logo" 
-              className="w-full h-full object-contain filter drop-shadow-[0_0_12px_rgba(0,243,255,0.6)]"
+              className="w-full h-full object-cover"
             />
           </div>
         </motion.div>

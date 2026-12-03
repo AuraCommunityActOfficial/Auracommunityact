@@ -4,7 +4,6 @@ import { Menu, X, ArrowRight, Sparkles, User } from "lucide-react";
 import { siteConfig } from "../config";
 import { cn } from "../lib/utils";
 import { useAuth } from "../contexts/AuthContext";
-import { supabase } from "../lib/supabase";
 
 interface NavbarProps {
   onOpenIntro?: () => void;
@@ -15,7 +14,7 @@ export default function Navbar({ onOpenIntro }: NavbarProps = {}) {
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, profile, isAdmin } = useAuth();
+  const { user, profile, isAdmin, logout } = useAuth();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -31,7 +30,7 @@ export default function Navbar({ onOpenIntro }: NavbarProps = {}) {
   }, [location.pathname]);
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await logout();
     navigate('/');
     setIsOpen(false);
   };
@@ -42,6 +41,7 @@ export default function Navbar({ onOpenIntro }: NavbarProps = {}) {
       { title: "Explore", href: "/projects" },
       { title: "Aura Music Studio", href: "/music" },
       { title: "Community", href: "/community" },
+      { title: "Help & Support", href: "/support" },
       { title: "About", href: "/about" },
     ];
 
@@ -51,6 +51,7 @@ export default function Navbar({ onOpenIntro }: NavbarProps = {}) {
         { title: "Explore", href: "/projects" },
         { title: "Aura Music Studio", href: "/music" },
         { title: "Community", href: "/community" },
+        { title: "Help & Support", href: "/support" },
       ];
       
       if (profile?.status === 'member') {
@@ -86,11 +87,11 @@ export default function Navbar({ onOpenIntro }: NavbarProps = {}) {
             to="/" 
             className="flex items-center gap-3.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-[#00F3FF] rounded-lg p-1"
           >
-            <div className="relative w-9 h-9 rounded-xl bg-black border border-white/15 flex items-center justify-center p-1.5 transition-all duration-300 group-hover:border-[#00F3FF]/60 group-hover:shadow-[0_0_15px_rgba(0,243,255,0.3)]">
+            <div className="relative w-10 h-10 rounded-xl bg-black border border-white/15 flex items-center justify-center overflow-hidden transition-all duration-300 group-hover:border-[#00F3FF]/60 group-hover:shadow-[0_0_15px_rgba(139,29,242,0.45)]">
               <img 
                 src={siteConfig.logo} 
                 alt="Aura Community Act Logo" 
-                className="w-full h-full object-contain filter drop-shadow-[0_0_8px_rgba(0,243,255,0.4)]" 
+                className="w-full h-full object-cover" 
               />
             </div>
             

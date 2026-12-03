@@ -31,7 +31,7 @@ export default function Home() {
       {/* 5. Active Member Spotlight */}
       <MemberSpotlightSection />
 
-      {/* 6. Projects & Tech Innovations (Live Supabase table integration) */}
+      {/* 6. Projects & Tech Innovations (Live Firestore integration) */}
       <ProjectsSection />
 
       {/* 7. Music Studio Feature Overview */}

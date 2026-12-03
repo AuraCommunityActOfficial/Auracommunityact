@@ -6,14 +6,17 @@
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build:surge": "vite build && node scripts/prepare-surge.cjs",
+    "deploy:surge": "npm run build:surge && npx -y surge dist --domain auracommunityact.me --token f6ba1dfbd6a65f0e6020145a028aa3bd && npx -y surge dist --domain www.auracommunityact.me --token f6ba1dfbd6a65f0e6020145a028aa3bd && npx -y surge dist --domain auracommunityact.surge.sh --token f6ba1dfbd6a65f0e6020145a028aa3bd",
+    "deploy:netlify": "node scripts/deploy-netlify.cjs",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "start": "node dist/server.cjs"
   },
   "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@google/genai": "^2.4.0",
-    "@supabase/supabase-js": "^2.112.4",
     "@tailwindcss/vite": "^4.1.14",
     "@types/three": "^0.186.0",
     "@types/uuid": "^11.0.0",
@@ -22,7 +25,9 @@
     "clsx": "^2.1.1",
     "cors": "^2.8.6",
     "dotenv": "^17.2.3",
+    "eslint": "^10.15.0",
     "express": "^4.21.2",
+    "firebase": "^13.3.0",
     "form-data": "^4.0.6",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",

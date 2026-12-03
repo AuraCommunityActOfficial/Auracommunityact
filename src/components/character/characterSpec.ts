@@ -17,7 +17,7 @@ export const FOUNDER_CHARACTER_SPEC = {
     name: "Shaan Mohammad",
     role: "Founder & Creative Director",
     brand: "Aura Community Act",
-    referencePhotoUrl: "https://qxoqflrqpwlythgqmjtq.supabase.co/storage/v1/object/public/app-icons/IMG_20260827_111033.jpg",
+    referencePhotoUrl: "/images/founder.jpg",
   },
 
   // 10 Mandatory Likeness Traits derived from high-resolution reference photo analysis

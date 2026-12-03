@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
-import { supabase } from '../../lib/supabase';
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { db, OperationType, handleFirestoreError, compressImageToDataUrl } from '../../lib/firebase';
 import { toast } from 'react-hot-toast';
 import { Navigate } from 'react-router-dom';
 import { Camera, Image as ImageIcon } from 'lucide-react';
@@ -43,49 +44,16 @@ export default function Settings() {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const processImage = (file: File, maxWidth: number, maxHeight: number): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          let width = img.width;
-          let height = img.height;
-
-          if (width > height) {
-            if (width > maxWidth) {
-              height = Math.round((height * maxWidth) / width);
-              width = maxWidth;
-            }
-          } else {
-            if (height > maxHeight) {
-              width = Math.round((width * maxHeight) / height);
-              height = maxHeight;
-            }
-          }
-
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx?.drawImage(img, 0, 0, width, height);
-          resolve(canvas.toDataURL('image/jpeg', 0.8));
-        };
-        img.onerror = reject;
-        img.src = e.target?.result as string;
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  };
-
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'avatar' | 'banner') => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     try {
       toast.loading(`Processing ${type}...`, { id: `process-${type}` });
-      const base64 = await processImage(file, type === 'avatar' ? 400 : 1200, type === 'avatar' ? 400 : 400);
+      const base64 =
+        type === 'avatar'
+          ? await compressImageToDataUrl(file, 400, 400, 250000)
+          : await compressImageToDataUrl(file, 1200, 400, 400000);
       setFormData(prev => ({ ...prev, [type === 'avatar' ? 'avatar_url' : 'banner_url']: base64 }));
       toast.success(`${type === 'avatar' ? 'Profile picture' : 'Banner'} processed!`, { id: `process-${type}` });
     } catch (err) {
@@ -97,16 +65,45 @@ export default function Settings() {
     e.preventDefault();
     setSaving(true);
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .upsert({ id: user.id, ...formData });
-      
-      if (error) {
-        if (error.message.includes('banner_url')) {
-          throw new Error("Database is missing 'banner_url' column. Please check instructions to add it.");
-        }
-        throw error;
+      const profilePath = `profiles/${user.uid}`;
+      const sanitizedUpdates = {
+        full_name: formData.full_name.trim().slice(0, 120),
+        username: formData.username.trim().slice(0, 60),
+        country: formData.country.trim().slice(0, 100),
+        role: formData.role.trim().slice(0, 100),
+        skills_interests: formData.skills_interests.trim().slice(0, 500),
+        about: formData.about.trim().slice(0, 2000),
+        avatar_url: (formData.avatar_url || '').slice(0, 300000),
+        banner_url: (formData.banner_url || '').slice(0, 450000),
+        updated_at: serverTimestamp(),
+      };
+
+      try {
+        await updateDoc(doc(db, 'profiles', user.uid), sanitizedUpdates);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, profilePath);
       }
+
+      if (profile.status === 'member') {
+        const publicMemberPath = `public_members/${user.uid}`;
+        const publicMemberRef = doc(db, 'public_members', user.uid);
+        try {
+          const existingPublic = await getDoc(publicMemberRef);
+          if (existingPublic.exists()) {
+            await updateDoc(publicMemberRef, sanitizedUpdates);
+          } else {
+            await setDoc(publicMemberRef, {
+              id: user.uid,
+              ...sanitizedUpdates,
+              status: 'member',
+              created_at: serverTimestamp(),
+            });
+          }
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, publicMemberPath);
+        }
+      }
+
       toast.success('Profile updated successfully');
       await refreshProfile();
     } catch (err: any) {

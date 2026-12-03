@@ -1,0 +1,40 @@
+name: Deploy to Surge.sh (auracommunityact.me)
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+concurrency:
+  group: "surge-deploy"
+  cancel-in-progress: true
+
+jobs:
+  deploy-surge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci || npm install
+
+      - name: Build for Surge with SPA Fallback
+        run: npm run build:surge
+        env:
+          VITE_BASE_PATH: "/"
+
+      - name: Deploy to Custom Domain (auracommunityact.me & www.auracommunityact.me)
+        run: |
+          npx surge dist --domain auracommunityact.me
+          npx surge dist --domain www.auracommunityact.me
+          npx surge dist --domain auracommunityact.surge.sh
+        env:
+          SURGE_LOGIN: ${{ secrets.SURGE_LOGIN }}
+          SURGE_TOKEN: ${{ secrets.SURGE_TOKEN }}

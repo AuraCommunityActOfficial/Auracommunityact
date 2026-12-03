@@ -1,0 +1,363 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "created_at"]
+    },
+    "Profile": {
+      "title": "Profile",
+      "description": "Private user account profile containing PII (restricted to owner and admin).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "full_name": { "type": "string", "maxLength": 120 },
+        "username": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "country": { "type": "string", "maxLength": 100 },
+        "age_group": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "maxLength": 100 },
+        "skills_interests": { "type": "string", "maxLength": 500 },
+        "about": { "type": "string", "maxLength": 2000 },
+        "status": {
+          "type": "string",
+          "enum": ["user", "not_applied", "pending", "under_review", "accepted", "rejected", "member"]
+        },
+        "avatar_url": { "type": "string", "maxLength": 300000 },
+        "banner_url": { "type": "string", "maxLength": 450000 },
+        "is_admin": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "full_name", "username", "email", "status", "created_at", "updated_at"]
+    },
+    "PublicMember": {
+      "title": "PublicMember",
+      "description": "Non-PII public member spotlight profile for approved community members.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "full_name": { "type": "string", "maxLength": 120 },
+        "username": { "type": "string", "maxLength": 60 },
+        "country": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "maxLength": 100 },
+        "skills_interests": { "type": "string", "maxLength": 500 },
+        "about": { "type": "string", "maxLength": 2000 },
+        "avatar_url": { "type": "string", "maxLength": 300000 },
+        "banner_url": { "type": "string", "maxLength": 450000 },
+        "status": { "type": "string", "enum": ["member"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "full_name", "username", "status", "created_at", "updated_at"]
+    },
+    "CommunityApplication": {
+      "title": "CommunityApplication",
+      "description": "User application to join Aura Community ACT.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "full_name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "country": { "type": "string", "maxLength": 100 },
+        "city_state": { "type": "string", "maxLength": 120 },
+        "age_group": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "skills_interests": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "introduction": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "reason_to_join": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "contribution": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "community_interests": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "discord": { "type": "string", "maxLength": 120 },
+        "youtube": { "type": "string", "maxLength": 300 },
+        "instagram": { "type": "string", "maxLength": 300 },
+        "github": { "type": "string", "maxLength": 300 },
+        "website": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "under_review", "accepted", "rejected"] },
+        "rejection_reason": { "type": "string", "maxLength": 1000 },
+        "admin_notes": { "type": "string", "maxLength": 1000 },
+        "submitted_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "reviewed_at": { "type": "string", "format": "date-time" },
+        "reviewed_by": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "user_id", "full_name", "username", "email", "role", "skills_interests", "introduction", "reason_to_join", "contribution", "community_interests", "status", "submitted_at", "updated_at"]
+    },
+    "AuraApp": {
+      "title": "AuraApp",
+      "description": "Ecosystem app that members can be granted access to.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "created_at"]
+    },
+    "MemberAppAccess": {
+      "title": "MemberAppAccess",
+      "description": "App access assignment for an approved member.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "member_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "app_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "app_name": { "type": "string", "maxLength": 120 },
+        "assigned_by": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "member_id", "app_id", "assigned_by", "status", "created_at", "updated_at"]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "Community event listing.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "time": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "image": { "type": "string", "maxLength": 1000 },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "date", "time", "location", "category", "description", "created_at", "updated_at"]
+    },
+    "EventRsvp": {
+      "title": "EventRsvp",
+      "description": "User RSVP registration for a community event.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "event_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "user_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "event_id", "user_id", "created_at"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Public ecosystem project card and metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "short_description": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "category": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "maxLength": 60 },
+        "logo": { "type": "string", "maxLength": 1000 },
+        "cover_image": { "type": "string", "maxLength": 1000 },
+        "link": { "type": "string", "maxLength": 500 },
+        "apk_link": { "type": "string", "maxLength": 500 },
+        "verified": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "visible_on_home": { "type": "boolean" },
+        "display_order": { "type": "number" },
+        "tags": { "type": "array" },
+        "links": { "type": "array" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "short_description", "verified", "published", "visible_on_home", "display_order", "created_at", "updated_at"]
+    },
+    "ProjectGallery": {
+      "title": "ProjectGallery",
+      "description": "Screenshot or media entry in a project gallery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "project_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "image_url": { "type": "string", "minLength": 1, "maxLength": 350000 },
+        "storage_path": { "type": "string", "maxLength": 500 },
+        "title": { "type": "string", "maxLength": 200 },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "project_id", "image_url", "created_at"]
+    },
+    "ProjectUpdate": {
+      "title": "ProjectUpdate",
+      "description": "Development progress update for a project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "project_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 5000 },
+        "image_url": { "type": "string", "maxLength": 350000 },
+        "storage_path": { "type": "string", "maxLength": 500 },
+        "links": { "type": "array" },
+        "is_published": { "type": "boolean" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "project_id", "title", "description", "is_published", "created_at", "updated_at"]
+    },
+    "ProjectPerformance": {
+      "title": "ProjectPerformance",
+      "description": "Hardware performance metrics for a project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "project_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fps": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "gpu": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ram": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "stability": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "project_id", "fps", "gpu", "ram", "stability", "updated_at"]
+    },
+    "MusicRelease": {
+      "title": "MusicRelease",
+      "description": "Aura Music Studio audio release and catalog metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "release_title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "track_title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "artist": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "featuring_artist": { "type": "string", "maxLength": 200 },
+        "version": { "type": "string", "maxLength": 100 },
+        "genre": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "language": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "release_type": { "type": "string", "enum": ["single", "ep", "album"] },
+        "artwork_url": { "type": "string", "minLength": 1, "maxLength": 350000 },
+        "artwork_storage_path": { "type": "string", "maxLength": 500 },
+        "audio_url": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "audio_storage_path": { "type": "string", "maxLength": 500 },
+        "release_date": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "release_time": { "type": "string", "maxLength": 30 },
+        "timezone": { "type": "string", "maxLength": 60 },
+        "catalog_number": { "type": "string", "maxLength": 100 },
+        "isrc": { "type": "string", "maxLength": 60 },
+        "upc_ean": { "type": "string", "maxLength": 60 },
+        "label": { "type": "string", "maxLength": 150 },
+        "copyright_owner": { "type": "string", "maxLength": 150 },
+        "publishing_info": { "type": "string", "maxLength": 500 },
+        "c_line": { "type": "string", "maxLength": 150 },
+        "p_line": { "type": "string", "maxLength": 150 },
+        "youtube_url": { "type": "string", "maxLength": 500 },
+        "youtube_music_url": { "type": "string", "maxLength": 500 },
+        "spotify_url": { "type": "string", "maxLength": 500 },
+        "apple_music_url": { "type": "string", "maxLength": 500 },
+        "amazon_music_url": { "type": "string", "maxLength": 500 },
+        "soundcloud_url": { "type": "string", "maxLength": 500 },
+        "deezer_url": { "type": "string", "maxLength": 500 },
+        "tidal_url": { "type": "string", "maxLength": 500 },
+        "other_url": { "type": "string", "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "published", "archived"] },
+        "scheduled_for": { "type": "string", "maxLength": 60 },
+        "created_by": { "type": "string", "maxLength": 128 },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "release_title", "track_title", "artist", "genre", "language", "release_type", "artwork_url", "audio_url", "release_date", "status", "created_at", "updated_at"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Contact inquiry message sent from the public contact form.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 5000 },
+        "status": { "type": "string", "enum": ["unread", "read", "replied", "archived"] },
+        "created_at": { "type": "string", "format": "date-time" },
+        "updated_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "email", "subject", "message", "status", "created_at", "updated_at"]
+    },
+    "SiteSetting": {
+      "title": "SiteSetting",
+      "description": "Application configuration document such as Monetag settings.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "value": { "type": "object" },
+        "updated_at": { "type": "string", "format": "date-time" },
+        "updated_by": { "type": "string", "maxLength": 254 }
+      },
+      "required": ["key", "value", "updated_at"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin UIDs."
+    },
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Private user profiles containing email and personal details."
+    },
+    "/public_members/{memberId}": {
+      "schema": { "$ref": "#/entities/PublicMember" },
+      "description": "Publicly readable non-PII member spotlight profiles."
+    },
+    "/community_applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/CommunityApplication" },
+      "description": "Membership applications reviewed by administrators."
+    },
+    "/aura_apps/{appId}": {
+      "schema": { "$ref": "#/entities/AuraApp" },
+      "description": "List of working apps available for member assignment."
+    },
+    "/member_app_access/{accessId}": {
+      "schema": { "$ref": "#/entities/MemberAppAccess" },
+      "description": "Member-to-app access grants managed by administrators."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/Event" },
+      "description": "Public community events."
+    },
+    "/event_rsvps/{rsvpId}": {
+      "schema": { "$ref": "#/entities/EventRsvp" },
+      "description": "Authenticated user event RSVPs keyed deterministically by eventId_userId."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Ecosystem project listings."
+    },
+    "/project_galleries/{galleryId}": {
+      "schema": { "$ref": "#/entities/ProjectGallery" },
+      "description": "Screenshots and gallery media for projects."
+    },
+    "/project_updates/{updateId}": {
+      "schema": { "$ref": "#/entities/ProjectUpdate" },
+      "description": "Development progress updates for projects."
+    },
+    "/project_performance/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectPerformance" },
+      "description": "Hardware performance benchmark metrics per project."
+    },
+    "/music_releases/{releaseId}": {
+      "schema": { "$ref": "#/entities/MusicRelease" },
+      "description": "Aura Music Studio catalog releases."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact form inquiries for admin review."
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSetting" },
+      "description": "Site-wide configuration documents such as monetag_config."
+    }
+  }
+}

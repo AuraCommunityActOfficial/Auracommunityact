@@ -1,11 +1,12 @@
-import { useEffect, useState as useReactState } from "react";
-import { supabase, Project } from "../lib/supabase";
-
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { collection, query, where, onSnapshot } from "firebase/firestore";
+import { db, OperationType, handleFirestoreError, normalizeTimestamps } from "../lib/firebase";
+import { Project } from "../types/models";
 import { motion } from "motion/react";
 import { Link } from "react-router-dom";
 import { siteConfig } from "../config";
-import { ArrowRight, Code, Laptop, Lightbulb, Users, Send, MapPin, Rocket, Shield, Globe, Search } from "lucide-react";
+import { toast } from "react-hot-toast";
+import { ArrowRight, Code, Laptop, Lightbulb, Users, MapPin, Rocket, Shield, Globe, Search } from "lucide-react";
 
 export function HeroSection() {
   return (
@@ -23,11 +24,11 @@ export function HeroSection() {
           className="relative inline-block"
         >
           <div className="absolute inset-0 bg-amber-500/20 blur-xl rounded-full scale-150"></div>
-          <div className="w-24 h-24 sm:w-32 sm:h-32 bg-black border border-amber-500/50 rounded-2xl relative z-10 shadow-2xl shadow-amber-900/50 flex items-center justify-center p-2">
+          <div className="w-24 h-24 sm:w-32 sm:h-32 bg-black border border-amber-500/50 rounded-2xl relative z-10 shadow-2xl shadow-amber-900/50 flex items-center justify-center overflow-hidden">
             <img 
               src={siteConfig.logo} 
               alt="Aura Logo" 
-              className="w-full h-full object-contain"
+              className="w-full h-full object-cover"
             />
           </div>
         </motion.div>
@@ -137,7 +138,7 @@ export function AboutSection() {
           className="relative rounded-3xl overflow-hidden aspect-square lg:aspect-[4/3] bg-white/[0.03] backdrop-blur-xl border border-white/10 flex items-center justify-center"
         >
           <div className="absolute inset-0 bg-gradient-to-br from-purple-600/20 to-amber-500/20 mix-blend-overlay z-20 pointer-events-none"></div>
-          <img src="https://qxoqflrqpwlythgqmjtq.supabase.co/storage/v1/object/public/app-icons/IMG_20260827_111033.jpg" alt="Aura Community ACT" className="w-full h-full object-cover relative z-10" />
+          <img src="/images/about-banner.jpg" alt="Aura Community ACT" className="w-full h-full object-cover relative z-10" />
         </motion.div>
       </div>
     </section>
@@ -210,39 +211,30 @@ export function VisionSection() {
 export function ProjectsSection() {
   const [searchQuery, setSearchQuery] = useState("");
   const [dbProjects, setDbProjects] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchProjects = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('projects')
-          .select('*')
-          .eq('published', true)
-          .eq('visible_on_home', true)
-          .order('display_order', { ascending: true });
-        if (!error && data) {
-          setDbProjects(data);
-        } else {
-          setDbProjects(siteConfig.projects);
-        }
-      } catch (err) {
-        setDbProjects(siteConfig.projects);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchProjects();
+    const q = query(collection(db, "projects"), where("published", "==", true));
+    const unsubscribe = onSnapshot(
+      q,
+      (snap) => {
+        const docs = snap.docs
+          .map((d) => normalizeTimestamps(d.data()) as Project)
+          .filter((p) => p.visible_on_home)
+          .sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
 
-    const channel = supabase.channel('public:projects')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, () => {
-        fetchProjects();
-      })
-      .subscribe();
-      
-    return () => {
-      supabase.removeChannel(channel);
-    };
+        setDbProjects(docs.length > 0 ? docs : siteConfig.projects);
+      },
+      (err) => {
+        setDbProjects(siteConfig.projects);
+        try {
+          handleFirestoreError(err, OperationType.LIST, "projects");
+        } catch (loggedErr) {
+          console.warn("ProjectsSection Firestore fallback:", loggedErr);
+        }
+      }
+    );
+
+    return () => unsubscribe();
   }, []);
 
   const filteredProjects = useMemo(() => {
@@ -313,7 +305,7 @@ export function ProjectsSection() {
               {project.name}
               {(project as any).verified && (
                 <img 
-                  src="https://qxoqflrqpwlythgqmjtq.supabase.co/storage/v1/object/public/app-icons/1000205715-Photoroom.png" 
+                  src="/images/verified-badge.png" 
                   alt="Verified" 
                   className="w-5 h-5 object-contain"
                 />
@@ -349,11 +341,10 @@ export function ProjectsSection() {
                       href={(project as any).apk_link || (project as any).apkLink} 
                       target="_blank" 
                       rel="noopener noreferrer" 
-                      onClick={(e) => {
-                        // Informational message for Android users before navigating
+                      onClick={() => {
                         const isAndroid = /android/i.test(navigator.userAgent);
                         if (isAndroid) {
-                          alert("You are downloading an APK file. Your Android device may ask you to allow installation from unknown sources (your browser or file manager) to install this app.");
+                          toast("Downloading APK — you may need to allow installs from this browser in Android settings.");
                         }
                       }}
                       className="flex items-center gap-2 text-xs font-bold text-black bg-amber-500 hover:bg-amber-400 px-4 py-2 rounded-full transition-colors w-fit shadow-lg shadow-amber-500/20"

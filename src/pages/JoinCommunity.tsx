@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { supabase } from '../lib/supabase';
+import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { db, OperationType, handleFirestoreError } from '../lib/firebase';
+import { v4 as uuidv4 } from 'uuid';
 import { toast } from 'react-hot-toast';
 import { Navigate, useNavigate } from 'react-router-dom';
 
@@ -58,32 +60,54 @@ export default function JoinCommunity() {
 
     setSubmitting(true);
     try {
-      const { error } = await supabase.from('community_applications').insert([{
-        user_id: user.id,
-        full_name: profile.full_name,
-        username: profile.username,
-        email: profile.email,
-        country: profile.country,
-        age_group: profile.age_group,
-        city_state: formData.city_state,
-        role: formData.role,
-        skills_interests: formData.skills_interests,
-        introduction: formData.introduction,
-        reason_to_join: formData.reason_to_join,
-        contribution: formData.contribution,
-        community_interests: formData.community_interests,
-        discord: formData.discord,
-        youtube: formData.youtube,
-        instagram: formData.instagram,
-        github: formData.github,
-        website: formData.website,
-        status: 'under_review'
-      }]);
+      const appId = uuidv4();
+      const appPath = `community_applications/${appId}`;
+      const batch = writeBatch(db);
 
-      if (error) throw error;
+      const safeFullName = (profile.full_name || user.displayName || user.email?.split('@')[0] || 'Applicant').trim().slice(0, 120);
+      const safeUsername = (profile.username || user.email?.split('@')[0] || 'applicant').trim().slice(0, 60);
+      const safeEmail = (profile.email || user.email || '').trim().slice(0, 254);
 
-      await supabase.from('profiles').update({ status: 'under_review' }).eq('id', user.id);
-      
+      batch.set(doc(db, 'community_applications', appId), {
+        id: appId,
+        user_id: user.uid,
+        full_name: safeFullName,
+        username: safeUsername,
+        email: safeEmail,
+        country: profile.country ? profile.country.slice(0, 100) : null,
+        city_state: formData.city_state.trim() ? formData.city_state.trim().slice(0, 120) : null,
+        age_group: profile.age_group ? profile.age_group.slice(0, 40) : null,
+        role: formData.role.trim().slice(0, 100),
+        skills_interests: formData.skills_interests.trim().slice(0, 500),
+        introduction: formData.introduction.trim().slice(0, 2000),
+        reason_to_join: formData.reason_to_join.trim().slice(0, 2000),
+        contribution: formData.contribution.trim().slice(0, 2000),
+        community_interests: formData.community_interests.trim().slice(0, 120),
+        discord: formData.discord.trim() ? formData.discord.trim().slice(0, 120) : null,
+        youtube: formData.youtube.trim() ? formData.youtube.trim().slice(0, 300) : null,
+        instagram: formData.instagram.trim() ? formData.instagram.trim().slice(0, 300) : null,
+        github: formData.github.trim() ? formData.github.trim().slice(0, 300) : null,
+        website: formData.website.trim() ? formData.website.trim().slice(0, 300) : null,
+        status: 'under_review',
+        rejection_reason: null,
+        admin_notes: null,
+        reviewed_at: null,
+        reviewed_by: null,
+        submitted_at: serverTimestamp(),
+        updated_at: serverTimestamp(),
+      });
+
+      batch.update(doc(db, 'profiles', user.uid), {
+        status: 'under_review',
+        updated_at: serverTimestamp(),
+      });
+
+      try {
+        await batch.commit();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, appPath);
+      }
+
       toast.success("Application Submitted Successfully");
       await refreshProfile();
       navigate('/my-application');

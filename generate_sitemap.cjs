@@ -1,64 +1,114 @@
 const fs = require('fs');
 
+const domain = 'https://auracommunityact.me';
+const lastmod = new Date().toISOString().split('T')[0];
+
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!-- Homepage -->
   <url>
-    <loc>https://auracommunityact.github.io/Auracommunityact/</loc>
-    <changefreq>weekly</changefreq>
+    <loc>${domain}/</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
+
+  <!-- Aura Music Studio -->
   <url>
-    <loc>https://auracommunityact.github.io/Auracommunityact/#/about</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <loc>${domain}/music</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
   </url>
+
+  <!-- Projects & Innovations -->
   <url>
-    <loc>https://auracommunityact.github.io/Auracommunityact/#/projects</loc>
+    <loc>${domain}/projects</loc>
+    <lastmod>${lastmod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
+
+  <!-- Mission GTA Mobile Optimization -->
   <url>
-    <loc>https://auracommunityact.github.io/Auracommunityact/#/services</loc>
+    <loc>${domain}/projects/mission-gta-mobile</loc>
+    <lastmod>${lastmod}</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.85</priority>
   </url>
+
+  <!-- Community Network -->
   <url>
-    <loc>https://auracommunityact.github.io/Auracommunityact/#/community</loc>
+    <loc>${domain}/community</loc>
+    <lastmod>${lastmod}</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
+
+  <!-- Initiatives & Services -->
   <url>
-    <loc>https://auracommunityact.github.io/Auracommunityact/#/founder</loc>
+    <loc>${domain}/services</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+
+  <!-- About Mission -->
+  <url>
+    <loc>${domain}/about</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- Meet the Founder -->
+  <url>
+    <loc>${domain}/founder</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- Join Community Application -->
+  <url>
+    <loc>${domain}/join-community</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- Contact & Inquiries -->
+  <url>
+    <loc>${domain}/contact</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+
+  <!-- Community Guidelines -->
+  <url>
+    <loc>${domain}/guidelines</loc>
+    <lastmod>${lastmod}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
+
+  <!-- Privacy Policy -->
   <url>
-    <loc>https://auracommunityact.github.io/Auracommunityact/#/contact</loc>
+    <loc>${domain}/privacy</loc>
+    <lastmod>${lastmod}</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <priority>0.7</priority>
   </url>
+
+  <!-- Terms of Service -->
   <url>
-    <loc>https://auracommunityact.github.io/Auracommunityact/#/join-community</loc>
+    <loc>${domain}/terms</loc>
+    <lastmod>${lastmod}</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://auracommunityact.github.io/Auracommunityact/#/guidelines</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://auracommunityact.github.io/Auracommunityact/#/privacy</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
-    <loc>https://auracommunityact.github.io/Auracommunityact/#/terms</loc>
-    <changefreq>yearly</changefreq>
-    <priority>0.5</priority>
+    <priority>0.7</priority>
   </url>
 </urlset>`;
 
-// Write as raw utf-8, no BOM
-fs.writeFileSync('public/sitemap.xml', sitemap, { encoding: 'utf8' });
-console.log('sitemap.xml generated successfully.');
+fs.writeFileSync('public/sitemap.xml', sitemap.trim() + '\n', { encoding: 'utf8' });
+console.log('✅ sitemap.xml generated successfully for', domain);

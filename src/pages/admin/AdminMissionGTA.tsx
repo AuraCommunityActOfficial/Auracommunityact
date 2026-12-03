@@ -1,7 +1,20 @@
 import { useState, useEffect } from 'react';
-import { supabase, ProjectGallery, ProjectUpdate, ProjectPerformance } from '../../lib/supabase';
+import {
+  collection,
+  query,
+  where,
+  getDocs,
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { db, OperationType, handleFirestoreError, normalizeTimestamps, uploadImageAsset } from '../../lib/firebase';
+import { ProjectGallery, ProjectUpdate, ProjectPerformance } from '../../types/models';
 import { toast } from 'react-hot-toast';
-import { Plus, Edit2, Trash2, X, Image as ImageIcon, Upload, Link as LinkIcon, Check, Eye, Monitor } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Image as ImageIcon, Upload, Link as LinkIcon, Eye, Monitor } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 
 export default function AdminMissionGTA() {
@@ -55,15 +68,16 @@ function GalleryManager({ projectId }: { projectId: string }) {
   const fetchGallery = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('project_galleries')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      setImages(data || []);
+      const snap = await getDocs(
+        query(collection(db, 'project_galleries'), where('project_id', '==', projectId))
+      );
+      const list = snap.docs
+        .map((d) => normalizeTimestamps(d.data()) as ProjectGallery)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      setImages(list);
     } catch (err: any) {
       toast.error('Failed to load gallery');
+      handleFirestoreError(err, OperationType.LIST, 'project_galleries');
     } finally {
       setLoading(false);
     }
@@ -98,36 +112,25 @@ function GalleryManager({ projectId }: { projectId: string }) {
 
     try {
       for (const file of selectedFiles) {
-        const fileExt = file.name.split('.').pop();
-        const fileName = `${uuidv4()}.${fileExt}`;
-        const filePath = `${projectId}/gallery/${fileName}`;
+        const { publicUrl, storagePath } = await uploadImageAsset(file, 'gallery', 1200, 900, 280000);
+        const id = uuidv4();
+        const path = `project_galleries/${id}`;
 
-        // Upload to storage
-        const { error: uploadError } = await supabase.storage
-          .from('project-assets')
-          .upload(filePath, file, { upsert: false });
-
-        if (uploadError) throw uploadError;
-
-        // Get public URL
-        const { data: { publicUrl } } = supabase.storage
-          .from('project-assets')
-          .getPublicUrl(filePath);
-
-        // Save to DB
-        const { error: dbError } = await supabase
-          .from('project_galleries')
-          .insert([{
+        try {
+          await setDoc(doc(db, 'project_galleries', id), {
+            id,
             project_id: projectId,
-            image_url: publicUrl,
-            storage_path: filePath,
-            title: file.name
-          }]);
-
-        if (dbError) throw dbError;
+            image_url: publicUrl.slice(0, 350000),
+            storage_path: storagePath ? storagePath.slice(0, 500) : null,
+            title: file.name.slice(0, 200),
+            created_at: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, path);
+        }
         uploadedCount++;
       }
-      
+
       toast.success(`Successfully uploaded ${uploadedCount} image(s)`);
       setSelectedFiles([]);
       setPreviews([]);
@@ -139,25 +142,14 @@ function GalleryManager({ projectId }: { projectId: string }) {
     }
   };
 
-  const handleDelete = async (id: string, storagePath: string) => {
-    if (!window.confirm('Are you sure you want to delete this image?')) return;
-    
+  const handleDelete = async (id: string) => {
+    const path = `project_galleries/${id}`;
     try {
-      // Delete from storage
-      const { error: storageError } = await supabase.storage
-        .from('project-assets')
-        .remove([storagePath]);
-        
-      if (storageError) console.error('Storage cleanup failed', storageError);
-
-      // Delete from DB
-      const { error: dbError } = await supabase
-        .from('project_galleries')
-        .delete()
-        .eq('id', id);
-
-      if (dbError) throw dbError;
-      
+      try {
+        await deleteDoc(doc(db, 'project_galleries', id));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
+      }
       toast.success('Image deleted');
       setImages(prev => prev.filter(img => img.id !== id));
     } catch (err: any) {
@@ -226,7 +218,7 @@ function GalleryManager({ projectId }: { projectId: string }) {
               <img src={img.image_url} alt={img.title || 'Gallery image'} className="w-full h-full object-cover" />
               <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                 <button 
-                  onClick={() => handleDelete(img.id, img.storage_path)}
+                  onClick={() => handleDelete(img.id)}
                   className="bg-red-500 hover:bg-red-600 text-white p-2 rounded-full transform hover:scale-110 transition-all shadow-lg"
                   title="Delete Image"
                 >
@@ -265,15 +257,16 @@ function UpdatesManager({ projectId }: { projectId: string }) {
   const fetchUpdates = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('project_updates')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      setUpdates(data || []);
+      const snap = await getDocs(
+        query(collection(db, 'project_updates'), where('project_id', '==', projectId))
+      );
+      const list = snap.docs
+        .map((d) => normalizeTimestamps(d.data()) as ProjectUpdate)
+        .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      setUpdates(list);
     } catch (err: any) {
       toast.error('Failed to load updates');
+      handleFirestoreError(err, OperationType.LIST, 'project_updates');
     } finally {
       setLoading(false);
     }
@@ -334,62 +327,51 @@ function UpdatesManager({ projectId }: { projectId: string }) {
 
     setSaving(true);
     try {
-      let finalImageUrl = currentUpdate.image_url;
-      let finalStoragePath = currentUpdate.storage_path;
+      let finalImageUrl = currentUpdate.image_url || null;
+      let finalStoragePath = currentUpdate.storage_path || null;
 
-      // Handle new image upload
       if (imageFile) {
-        const fileExt = imageFile.name.split('.').pop();
-        const fileName = `${uuidv4()}.${fileExt}`;
-        const filePath = `${projectId}/updates/${fileName}`;
-
-        const { error: uploadError } = await supabase.storage
-          .from('project-assets')
-          .upload(filePath, imageFile);
-
-        if (uploadError) throw uploadError;
-
-        const { data: { publicUrl } } = supabase.storage
-          .from('project-assets')
-          .getPublicUrl(filePath);
-
-        finalImageUrl = publicUrl;
-        finalStoragePath = filePath;
-
-        // Cleanup old image if replacing
-        if (currentUpdate.id && currentUpdate.storage_path) {
-           await supabase.storage.from('project-assets').remove([currentUpdate.storage_path]);
-        }
-      } 
-      // Handle image removal (if they removed existing image without replacing)
-      else if (currentUpdate.id && !currentUpdate.image_url && updates.find(u => u.id === currentUpdate.id)?.storage_path) {
-        const oldStoragePath = updates.find(u => u.id === currentUpdate.id)!.storage_path!;
-        await supabase.storage.from('project-assets').remove([oldStoragePath]);
+        const uploaded = await uploadImageAsset(imageFile, 'updates', 1200, 900, 280000);
+        finalImageUrl = uploaded.publicUrl;
+        finalStoragePath = uploaded.storagePath || null;
       }
+
+      const sanitizedLinks = (currentUpdate.links || []).slice(0, 15).map((l) => ({
+        label: String(l.label || '').slice(0, 100),
+        url: String(l.url || '').slice(0, 500),
+      }));
 
       const updateData = {
         project_id: projectId,
-        title: currentUpdate.title,
-        description: currentUpdate.description,
-        links: currentUpdate.links || [],
-        is_published: currentUpdate.is_published || false,
-        image_url: finalImageUrl,
-        storage_path: finalStoragePath,
-        updated_at: new Date().toISOString()
+        title: currentUpdate.title.trim().slice(0, 200),
+        description: currentUpdate.description.trim().slice(0, 5000),
+        links: sanitizedLinks,
+        is_published: Boolean(currentUpdate.is_published),
+        image_url: finalImageUrl ? finalImageUrl.slice(0, 350000) : null,
+        storage_path: finalStoragePath ? finalStoragePath.slice(0, 500) : null,
+        updated_at: serverTimestamp(),
       };
 
       if (currentUpdate.id) {
-        const { error } = await supabase
-          .from('project_updates')
-          .update(updateData)
-          .eq('id', currentUpdate.id);
-        if (error) throw error;
+        const path = `project_updates/${currentUpdate.id}`;
+        try {
+          await updateDoc(doc(db, 'project_updates', currentUpdate.id), updateData);
+        } catch (err) {
+          handleFirestoreError(err, OperationType.UPDATE, path);
+        }
         toast.success('Update saved successfully');
       } else {
-        const { error } = await supabase
-          .from('project_updates')
-          .insert([{ ...updateData, created_at: new Date().toISOString() }]);
-        if (error) throw error;
+        const id = uuidv4();
+        const path = `project_updates/${id}`;
+        try {
+          await setDoc(doc(db, 'project_updates', id), {
+            id,
+            ...updateData,
+            created_at: serverTimestamp(),
+          });
+        } catch (err) {
+          handleFirestoreError(err, OperationType.CREATE, path);
+        }
         toast.success('Update created successfully');
       }
 
@@ -403,20 +385,14 @@ function UpdatesManager({ projectId }: { projectId: string }) {
     }
   };
 
-  const handleDelete = async (id: string, storagePath: string | null) => {
-    if (!window.confirm('Are you sure you want to delete this update?')) return;
-    
+  const handleDelete = async (id: string) => {
+    const path = `project_updates/${id}`;
     try {
-      if (storagePath) {
-        await supabase.storage.from('project-assets').remove([storagePath]);
+      try {
+        await deleteDoc(doc(db, 'project_updates', id));
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
       }
-
-      const { error } = await supabase
-        .from('project_updates')
-        .delete()
-        .eq('id', id);
-
-      if (error) throw error;
       toast.success('Update deleted');
       setUpdates(prev => prev.filter(u => u.id !== id));
     } catch (err: any) {
@@ -425,13 +401,17 @@ function UpdatesManager({ projectId }: { projectId: string }) {
   };
 
   const handleTogglePublish = async (id: string, currentStatus: boolean) => {
+    const path = `project_updates/${id}`;
     try {
-      const { error } = await supabase
-        .from('project_updates')
-        .update({ is_published: !currentStatus, updated_at: new Date().toISOString() })
-        .eq('id', id);
-      if (error) throw error;
-      
+      try {
+        await updateDoc(doc(db, 'project_updates', id), {
+          is_published: !currentStatus,
+          updated_at: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
+
       setUpdates(prev => prev.map(u => u.id === id ? { ...u, is_published: !currentStatus } : u));
       toast.success(`Update ${!currentStatus ? 'published' : 'unpublished'}`);
     } catch (err: any) {
@@ -639,7 +619,7 @@ function UpdatesManager({ projectId }: { projectId: string }) {
                     {update.is_published ? 'Unpublish' : 'Publish'}
                   </button>
                   <button 
-                    onClick={() => handleDelete(update.id, update.storage_path)}
+                    onClick={() => handleDelete(update.id)}
                     className="flex items-center gap-1 bg-red-500/20 hover:bg-red-500/40 text-red-400 px-3 py-1.5 rounded text-xs font-semibold transition-colors ml-auto"
                   >
                     <Trash2 className="w-3 h-3" /> Delete
@@ -672,18 +652,14 @@ export function PerformanceManager({ projectId }: { projectId: string }) {
 
   const fetchMetrics = async () => {
     setLoading(true);
+    const path = `project_performance/${projectId}`;
     try {
-      const { data, error } = await supabase
-        .from('project_performance')
-        .select('*')
-        .eq('project_id', projectId)
-        .single();
-        
-      if (data) {
-        setMetrics(data);
+      const snap = await getDoc(doc(db, 'project_performance', projectId));
+      if (snap.exists()) {
+        setMetrics(normalizeTimestamps(snap.data()) as ProjectPerformance);
       }
     } catch (err: any) {
-      console.error('Failed to load performance metrics:', err);
+      handleFirestoreError(err, OperationType.GET, path);
     } finally {
       setLoading(false);
     }
@@ -692,19 +668,22 @@ export function PerformanceManager({ projectId }: { projectId: string }) {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    const path = `project_performance/${projectId}`;
     try {
-      const { error } = await supabase
-        .from('project_performance')
-        .upsert({
+      try {
+        await setDoc(doc(db, 'project_performance', projectId), {
+          id: projectId,
           project_id: projectId,
-          fps: metrics.fps || 'Testing',
-          gpu: metrics.gpu || 'Testing',
-          ram: metrics.ram || 'Data N/A',
-          stability: metrics.stability || 'Testing',
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'project_id' });
+          fps: (metrics.fps || 'Testing').slice(0, 120),
+          gpu: (metrics.gpu || 'Testing').slice(0, 120),
+          ram: (metrics.ram || 'Data N/A').slice(0, 120),
+          stability: (metrics.stability || 'Testing').slice(0, 120),
+          updated_at: serverTimestamp(),
+        });
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, path);
+      }
 
-      if (error) throw error;
       toast.success('Performance Dashboard updated successfully.');
     } catch (err: any) {
       toast.error('Failed to update performance: ' + err.message);

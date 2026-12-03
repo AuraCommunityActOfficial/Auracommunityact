@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, Play, Puzzle, ShieldCheck, Heart } from 'lucide-react';
 import { siteConfig } from '../config';
+import SponsoredBadgeButton from './ads/SponsoredBadgeButton';
 
 interface FooterProps {
   onOpenIntro?: () => void;
@@ -19,8 +20,8 @@ export default function Footer({ onOpenIntro }: FooterProps) {
           {/* Brand Info Column */}
           <div className="col-span-1 md:col-span-2 lg:col-span-1 space-y-4">
             <Link to="/" className="flex items-center gap-3 group">
-              <div className="w-10 h-10 bg-black border border-white/20 group-hover:border-[#00F3FF]/60 rounded-xl flex items-center justify-center p-1.5 transition duration-300">
-                <img src={siteConfig.logo} alt="Aura Community ACT" className="w-full h-full object-contain" />
+              <div className="w-10 h-10 bg-black border border-white/20 group-hover:border-[#00F3FF]/60 rounded-xl flex items-center justify-center overflow-hidden transition duration-300 shadow-lg">
+                <img src={siteConfig.logo} alt="Aura Community ACT" className="w-full h-full object-cover" />
               </div>
               <span className="font-syncopate font-bold tracking-tight text-base sm:text-lg text-white">
                 Aura Community <span className="text-[#00F3FF]">ACT</span>
@@ -107,6 +108,11 @@ export default function Footer({ onOpenIntro }: FooterProps) {
                 </Link>
               </li>
               <li>
+                <Link to="/support" className="text-white/60 hover:text-[#00F3FF] transition-colors">
+                  Google Chat Help &amp; Support
+                </Link>
+              </li>
+              <li>
                 <Link to="/contact" className="text-white/60 hover:text-[#FF00C1] transition-colors">
                   Contact & Inquiries
                 </Link>
@@ -144,11 +150,18 @@ export default function Footer({ onOpenIntro }: FooterProps) {
           <p className="text-[11px] text-white/50 uppercase tracking-[0.2em] font-mono">
             © {siteConfig.year} {siteConfig.name} • Art Directed 3D Experience
           </p>
-          <p className="text-[11px] text-white/40 font-mono flex items-center gap-1.5">
-            <span>Founded by Shaan Mohammad</span>
-            <span>•</span>
-            <span className="text-[#00F3FF]">v3.0 3D Core</span>
-          </p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <SponsoredBadgeButton
+              placement="footer"
+              variant="compact"
+              label="Sponsored Partner"
+            />
+            <p className="text-[11px] text-white/40 font-mono flex items-center gap-1.5">
+              <span>Founded by Shaan Mohammad</span>
+              <span>•</span>
+              <span className="text-[#00F3FF]">v3.0 3D Core</span>
+            </p>
+          </div>
         </div>
       </div>
     </footer>
