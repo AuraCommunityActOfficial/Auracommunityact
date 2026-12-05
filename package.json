@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build": "vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr && node scripts/prerender.mjs && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
     "build:surge": "vite build && node scripts/prepare-surge.cjs",
     "deploy:surge": "npm run build:surge && npx -y surge dist --domain auracommunityact.me --token f6ba1dfbd6a65f0e6020145a028aa3bd && npx -y surge dist --domain www.auracommunityact.me --token f6ba1dfbd6a65f0e6020145a028aa3bd && npx -y surge dist --domain auracommunityact.surge.sh --token f6ba1dfbd6a65f0e6020145a028aa3bd",
     "deploy:netlify": "node scripts/deploy-netlify.cjs",

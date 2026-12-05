@@ -419,7 +419,11 @@ async function startServer() {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath, { dotfiles: 'allow' }));
     app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      const notFoundPage = path.join(distPath, '404.html');
+      if (fs.existsSync(notFoundPage)) {
+        return res.status(404).sendFile(notFoundPage);
+      }
+      return res.status(404).sendFile(path.join(distPath, 'index.html'));
     });
   }
 

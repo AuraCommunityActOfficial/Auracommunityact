@@ -1,13 +1,21 @@
-import {StrictMode} from 'react';
-import {createRoot} from 'react-dom/client';
+import { StrictMode } from 'react';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
 const rootElement = document.getElementById('root');
+
 if (rootElement) {
-  createRoot(rootElement).render(
+  const hasPrerenderedContent = rootElement.firstElementChild !== null;
+  const appTree = (
     <StrictMode>
       <App />
-    </StrictMode>,
+    </StrictMode>
   );
+
+  if (hasPrerenderedContent) {
+    hydrateRoot(rootElement, appTree);
+  } else {
+    createRoot(rootElement).render(appTree);
+  }
 }
