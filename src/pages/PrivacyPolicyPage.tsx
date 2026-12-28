@@ -130,7 +130,7 @@ export default function PrivacyPolicyPage() {
                 7. Third-Party Links &amp; External Platforms
               </h2>
               <p className="text-[#64748B]">
-                Our website contains links to external platforms and project destinations, including Aura Learning, Discord, GitHub, Gofile, and WhatsApp. Once you leave{' '}
+                Our website contains links to external platforms and project destinations, including VEYRA Browser, Google Play, Discord, GitHub, and WhatsApp. Once you leave{' '}
                 <span className="font-mono-code text-xs text-[#1F2937]">auracommunityact.me</span>, those external services operate under their own privacy policies and terms. We encourage you to review the privacy practices of any third-party platform you visit.
               </p>
             </section>

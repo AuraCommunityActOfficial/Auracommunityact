@@ -7,6 +7,7 @@ import AboutPage from './pages/AboutPage';
 import ProjectsPage from './pages/ProjectsPage';
 import ServicesPage from './pages/ServicesPage';
 import ContactPage from './pages/ContactPage';
+import GovernmentRegistrationPage from './pages/GovernmentRegistrationPage';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
 import TermsOfUsePage from './pages/TermsOfUsePage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -25,6 +26,8 @@ export function AppRoutes() {
           <Route path="/services/" element={<ServicesPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/contact/" element={<ContactPage />} />
+          <Route path="/government-registration" element={<GovernmentRegistrationPage />} />
+          <Route path="/government-registration/" element={<GovernmentRegistrationPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
           <Route path="/privacy-policy/" element={<PrivacyPolicyPage />} />
           <Route path="/terms-of-use" element={<TermsOfUsePage />} />

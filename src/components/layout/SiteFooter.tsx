@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Mail, Phone, MessageSquare, ArrowUpRight } from 'lucide-react';
-import { NAV_LINKS, ORGANIZATION, PROJECTS } from '../../data/siteData';
+import { GOVERNMENT_REGISTRATION, NAV_LINKS, ORGANIZATION, PROJECTS } from '../../data/siteData';
 
 export default function SiteFooter() {
   return (
@@ -31,7 +31,7 @@ export default function SiteFooter() {
                   key={social.name}
                   href={social.url}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="me noopener noreferrer"
                   className="inline-flex items-center gap-1 text-sm font-medium text-[#E5E7EB] hover:text-[#FFFFFF] underline-offset-4 hover:underline transition-colors"
                 >
                   <span>{social.name}</span>
@@ -133,9 +133,24 @@ export default function SiteFooter() {
         {/* Bottom Legal & Copyright Bar */}
         <div className="mt-12 pt-8 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-[#94A3B8]">
           <p>
-            © {ORGANIZATION.copyrightYear} {ORGANIZATION.name}. All rights reserved.
+            © 2026-27{' '}
+            <a
+              href={GOVERNMENT_REGISTRATION.verificationUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#E5E7EB] hover:text-[#FFFFFF] underline underline-offset-4 decoration-white/30 hover:decoration-white transition-colors"
+            >
+              {ORGANIZATION.name}
+            </a>
+            . All rights reserved.
           </p>
           <div className="flex flex-wrap items-center gap-6">
+            <Link
+              to="/government-registration/"
+              className="hover:text-[#FFFFFF] transition-colors"
+            >
+              Government Registration
+            </Link>
             <Link
               to="/privacy-policy/"
               className="hover:text-[#FFFFFF] transition-colors"

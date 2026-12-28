@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Code2, Globe, Layers, Smartphone, Check } from 'lucide-react';
 import { ORGANIZATION, PROJECTS, SERVICES, WHY_CHOOSE_US } from '../data/siteData';
 import ProjectCard from '../components/ProjectCard';
+import VeyraAnnouncementSection from '../components/VeyraAnnouncementSection';
+import GooglePlayProfileSection from '../components/GooglePlayProfileSection';
 
 const SERVICE_ICONS: Record<string, React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>> = {
   'website-development': Globe,
@@ -17,60 +19,31 @@ export default function HomePage() {
       {/* 1. Hero Section */}
       <section className="hero-grid-surface text-[#FFFFFF] border-b border-white/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24 lg:py-28">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
-            <div className="lg:col-span-7">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#60A5FA] mb-4">
-                {ORGANIZATION.name} · Technology &amp; Software Development
-              </p>
-              <h1 className="font-display font-extrabold text-4xl sm:text-5xl lg:text-[54px] tracking-tight text-[#FFFFFF] leading-[1.08] mb-6">
-                Building Technology. Creating Possibilities.
-              </h1>
-              <p className="text-base sm:text-lg text-[#CBD5E1] leading-relaxed max-w-2xl mb-9">
-                Aura Community ACT is a technology and software development organization focused on building digital products, useful applications, and innovative technology solutions.
-              </p>
+          <div className="max-w-3xl">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#60A5FA] mb-4">
+              {ORGANIZATION.name} · Technology &amp; Software Development
+            </p>
+            <h1 className="font-display font-extrabold text-4xl sm:text-5xl lg:text-[54px] tracking-tight text-[#FFFFFF] leading-[1.08] mb-6">
+              Building Technology. Creating Possibilities.
+            </h1>
+            <p className="text-base sm:text-lg text-[#CBD5E1] leading-relaxed max-w-2xl mb-9">
+              Aura Community ACT is a technology and software development organization focused on building digital products, useful applications, and innovative technology solutions.
+            </p>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
-                <Link
-                  to="/projects/"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-md bg-[#0866D9] hover:bg-[#0756B8] text-[#FFFFFF] text-sm font-semibold transition-colors"
-                >
-                  <span>Explore Our Projects</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                </Link>
-                <Link
-                  to="/contact/"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-md bg-transparent hover:bg-white/10 text-[#FFFFFF] border border-white/25 text-sm font-semibold transition-colors"
-                >
-                  <span>Contact Us</span>
-                </Link>
-              </div>
-            </div>
-
-            {/* Clean Structured Focus Overview Panel */}
-            <div className="lg:col-span-5">
-              <div className="rounded-lg bg-[#111827] border border-white/15 p-6 sm:p-8">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#94A3B8] mb-5">
-                  Core Engineering Areas
-                </p>
-                <ul className="divide-y divide-white/10">
-                  {SERVICES.map((service) => (
-                    <li key={service.id} className="py-3.5 first:pt-0 last:pb-0 flex items-baseline justify-between gap-4">
-                      <div className="flex items-baseline gap-3">
-                        <span className="font-mono-code text-xs text-[#60A5FA]">{service.number}</span>
-                        <span className="font-display font-semibold text-sm sm:text-[15px] text-[#FFFFFF]">
-                          {service.title}
-                        </span>
-                      </div>
-                      <Link
-                        to={`/services/#${service.id}`}
-                        className="text-xs font-medium text-[#94A3B8] hover:text-[#FFFFFF] transition-colors shrink-0"
-                      >
-                        Details
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
+              <Link
+                to="/projects/"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-md bg-[#0866D9] hover:bg-[#0756B8] text-[#FFFFFF] text-sm font-semibold transition-colors"
+              >
+                <span>Explore Our Projects</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/contact/"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-md bg-transparent hover:bg-white/10 text-[#FFFFFF] border border-white/25 text-sm font-semibold transition-colors"
+              >
+                <span>Contact Us</span>
+              </Link>
             </div>
           </div>
         </div>
@@ -94,7 +67,7 @@ export default function HomePage() {
                 Aura Community ACT is an independent technology and software development organization dedicated to turning clear ideas into reliable web platforms, developer utilities, and digital products.
               </p>
               <p className="text-base text-[#64748B] leading-relaxed">
-                From active platforms like Aura Learning and Aura Studio to custom websites and mobile engineering tools, our work centers on clean architecture, straightforward user experiences, and long-term maintainability.
+                From our upcoming Android browser VEYRA Browser to custom websites and web applications, our work centers on clean architecture, straightforward user experiences, privacy, and long-term maintainability.
               </p>
               <div className="pt-2">
                 <Link
@@ -119,21 +92,21 @@ export default function HomePage() {
                 Our Projects
               </p>
               <h2 className="font-display font-bold text-3xl sm:text-4xl text-[#111827] tracking-tight">
-                Real platforms and software initiatives
+                Featured product in development
               </h2>
             </div>
             <Link
               to="/projects/"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0866D9] hover:text-[#0756B8] transition-colors shrink-0"
             >
-              <span>View All Projects</span>
+              <span>View Project Details</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="space-y-6">
             {PROJECTS.map((project) => (
-              <ProjectCard key={project.id} project={project} />
+              <ProjectCard key={project.id} project={project} detailed />
             ))}
           </div>
         </div>
@@ -238,7 +211,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 6. Call to Action Section */}
+      {/* 6. VEYRA Browser Closed Beta Announcement */}
+      <VeyraAnnouncementSection />
+
+      {/* 7. Official Google Play Developer Profile */}
+      <GooglePlayProfileSection />
+
+      {/* 8. Call to Action Section */}
       <section className="bg-[#111827] text-[#FFFFFF]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">

@@ -14,6 +14,7 @@ export const PRERENDER_ROUTES = [
   '/projects/',
   '/services/',
   '/contact/',
+  '/government-registration/',
   '/privacy-policy/',
   '/terms-of-use/',
   '/404',

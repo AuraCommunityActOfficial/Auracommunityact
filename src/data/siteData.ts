@@ -5,7 +5,7 @@ export interface ProjectItem {
   status: string;
   shortDescription: string;
   description: string;
-  logo: string;
+  logo?: string;
   url: string;
   urlLabel: string;
   isExternal: boolean;
@@ -57,6 +57,10 @@ export const ORGANIZATION = {
       name: 'Discord',
       url: 'https://discord.gg/djMEkqa2m5',
     },
+    {
+      name: 'Google Play',
+      url: 'https://play.google.com/store/apps/dev?id=4776186954227309556',
+    },
   ],
   copyrightYear: 2026,
 } as const;
@@ -71,98 +75,23 @@ export const NAV_LINKS = [
 
 export const PROJECTS: ProjectItem[] = [
   {
-    id: 'aura-learning',
-    name: 'Aura Learning',
-    category: 'Education Platform',
-    status: 'Active',
+    id: 'veyra-browser',
+    name: 'VEYRA Browser',
+    category: 'Android Browser',
+    status: 'Closed Beta Coming Soon',
     shortDescription:
-      'A technology-supported educational web platform built to make structured learning resources and study tools easy to access.',
+      'A privacy-focused Android web browser built by Aura Community ACT with a focus on speed, security, modern navigation, and smart download management.',
     description:
-      'Aura Learning is an active educational platform under Aura Community ACT designed to organize structured learning materials, practical guides, and digital study resources in a clean, accessible web experience.',
-    logo: '/images/aura-learning-logo.jpg',
-    url: 'https://aura.auralearning.workers.dev',
-    urlLabel: 'View Project',
+      'VEYRA Browser is an Android web browser developed by Aura Community ACT, designed around speed, user privacy, modern security standards, and a clean browsing experience. Built with Kotlin, Jetpack Compose, Material 3, and Mozilla GeckoView, it combines smooth one-handed navigation with practical download and authentication features.',
+    url: 'https://veyra.auracommunityact.me/',
+    urlLabel: 'Visit VEYRA Website',
     isExternal: true,
     highlights: [
-      'Accessible web-based educational interface',
-      'Organized learning modules and digital study resources',
-      'Built for fast loading across mobile and desktop browsers',
-    ],
-  },
-  {
-    id: 'aura-studio',
-    name: 'Aura Studio',
-    category: 'Digital Media & Community Studio',
-    status: 'Active',
-    shortDescription:
-      'The creative production and community collaboration arm of Aura Community ACT for digital media, audio, and creative tech initiatives.',
-    description:
-      'Aura Studio brings together original digital media production, audio releases, and collaborative community initiatives under the Aura Community ACT umbrella.',
-    logo: '/aura-logo.svg',
-    url: 'https://discord.gg/djMEkqa2m5',
-    urlLabel: 'View Project',
-    isExternal: true,
-    highlights: [
-      'Original digital media and audio production initiatives',
-      'Active Discord workspace for creators and collaborators',
-      'Community-driven creative technology workflows',
-    ],
-  },
-  {
-    id: 'acode',
-    name: 'ACode',
-    category: 'Developer Tools · Android',
-    status: 'Available',
-    shortDescription:
-      'A fast, lightweight Android code editor project bringing a clean, modern coding environment directly to mobile devices.',
-    description:
-      'ACode focuses on providing developers and learners with a responsive mobile code editing experience on Android, enabling practical editing and experimentation on the go.',
-    logo: '/acode-logo.svg',
-    url: 'https://gofile.io/d/v1xDGISx',
-    urlLabel: 'View Project',
-    isExternal: true,
-    highlights: [
-      'Lightweight mobile code editing workflow for Android',
-      'Designed for speed and everyday developer usability',
-      'Direct Android package distribution for supported devices',
-    ],
-  },
-  {
-    id: 'mission-gta-mobile',
-    name: 'Mission GTA Mobile',
-    category: 'Mobile Engineering & Optimization',
-    status: 'In Development',
-    shortDescription:
-      'An experimental Android porting and performance optimization research project targeting high-performance Snapdragon devices.',
-    description:
-      'Mission GTA Mobile is an experimental engineering initiative exploring mobile graphics optimization, memory management, and large-scale game architecture adaptation on capable Android hardware.',
-    logo: '/mission-gta-logo.svg',
-    url: 'https://github.com/auracommunityact/Auracommunityact',
-    urlLabel: 'View Project',
-    isExternal: true,
-    highlights: [
-      'Experimental Android performance and stability research',
-      'Hardware-aware optimization testing on Snapdragon devices',
-      'Documented technical development under Aura Community ACT',
-    ],
-  },
-  {
-    id: 'aura-play',
-    name: 'Aura Play',
-    category: 'Gaming Platform',
-    status: 'In Development',
-    shortDescription:
-      'A planned gaming-focused platform under Aura Community ACT designed to organize gaming resources and interactive community experiences.',
-    description:
-      'Aura Play is currently in development as a dedicated hub for gaming content, curated game information, and community experiences built on the Aura ecosystem.',
-    logo: '/images/aura-play-logo.png',
-    url: '/contact/',
-    urlLabel: 'Inquire About Project',
-    isExternal: false,
-    highlights: [
-      'Unified gaming directory and community concept',
-      'Clean web architecture designed for mobile and desktop',
-      'Currently in active planning and development',
+      'Powered by Mozilla GeckoView with a modern Material 3 interface built in Kotlin and Jetpack Compose',
+      'Website favicon support across bookmarks, shortcuts, and open tabs, plus a local Recently Visited shelf',
+      'Smart Download Manager with pause/resume controls, real-time Android notification tracking, and APK installation handoff',
+      'Passkey support through Android Credential Manager (WebAuthn) and user-controlled site permissions',
+      'Local device storage powered by Android Room Database and DataStore',
     ],
   },
 ];
@@ -253,9 +182,64 @@ export const WHY_CHOOSE_US = [
   {
     title: 'Real-World Product Experience',
     description:
-      'Through our own active platforms like Aura Learning and Aura Studio, we build with firsthand understanding of real deployment and user needs.',
+      'Through our own product work on VEYRA Browser for Android, we build with firsthand understanding of mobile engineering, privacy, and real deployment needs.',
   },
 ] as const;
+
+export const GOOGLE_PLAY_PROFILE = {
+  developerName: 'Aura Community ACT',
+  heading: 'Official Google Play Developer Profile',
+  url: 'https://play.google.com/store/apps/dev?id=4776186954227309556',
+  description:
+    'Building innovative digital solutions through technology, creativity, privacy and a better digital experience.',
+  ctaLabel: 'View Developer Profile',
+  urlLabel: 'play.google.com/store/apps/dev',
+} as const;
+
+export const VEYRA_BROWSER = {
+  name: 'VEYRA Browser',
+  developer: 'Aura Community ACT',
+  websiteUrl: 'https://veyra.auracommunityact.me/',
+  heading: 'VEYRA Browser – Closed Beta Testing Coming Soon!',
+  badge: 'Closed Beta Testing',
+  status: 'Coming Soon',
+  paragraphs: [
+    'We are preparing to begin Closed Beta Testing for VEYRA Browser, an Android browser developed by Aura Community ACT.',
+    'VEYRA Browser is designed with a strong focus on speed, privacy, security and a seamless browsing experience.',
+    'Our upcoming Closed Beta program will allow selected users to experience VEYRA Browser, explore its features and share valuable feedback to help improve the application before its public release.',
+    'Interested users can visit our official VEYRA website to learn more about the project and join the Closed Beta program.',
+  ],
+  pillars: [
+    { label: 'Speed', detail: 'Fast page loading and responsive Android navigation' },
+    { label: 'Privacy', detail: 'Thoughtful controls designed around user privacy' },
+    { label: 'Security', detail: 'Focused on safer everyday mobile browsing' },
+    { label: 'Seamless Experience', detail: 'Clean, distraction-free browsing interface' },
+  ],
+  relationshipNote:
+    'VEYRA Browser is developed by Aura Community ACT. Follow our official Google Play Developer profile for our Android applications and future releases.',
+  primaryCtaLabel: 'Join Closed Beta',
+  secondaryCtaLabel: 'Explore VEYRA',
+} as const;
+
+export const GOVERNMENT_REGISTRATION = {
+  enterpriseName: 'AURA COMMUNITY ACT',
+  udyamNumber: 'UDYAM-DL-05-0127479',
+  registrationType: 'Udyam Registration',
+  enterpriseCategory: 'MICRO',
+  majorActivity: 'SERVICES',
+  registrationAuthority: 'Ministry of Micro, Small and Medium Enterprises, Government of India',
+  country: 'India',
+  countryCode: 'IN',
+  state: 'Delhi',
+  verificationUrl:
+    'https://udyamregistration.gov.in/verifyudyambarcode.aspx?verifyudrn=fttvRGTRbsG7sCuFfT7OandLZ3cjfFyyahEY1U034mU=',
+  pagePath: '/government-registration/',
+  shortDescription: "Government-registered Micro Enterprise under India's Ministry of MSME.",
+  trustStatement:
+    'AURA COMMUNITY ACT is a Udyam-registered Micro Enterprise under the Ministry of Micro, Small and Medium Enterprises, Government of India. Registration information can be independently verified through the official Udyam portal.',
+  disclaimerStatement:
+    'Udyam registration confirms enterprise registration and does not imply endorsement, sponsorship, or certification of products and services by the Government of India.',
+} as const;
 
 export const PAGE_SEO: Record<string, PageSeoMeta> = {
   '/': {
@@ -278,7 +262,7 @@ export const PAGE_SEO: Record<string, PageSeoMeta> = {
     path: '/projects/',
     title: 'Our Projects – Aura Community ACT',
     description:
-      'Explore verified digital products and technology initiatives by Aura Community ACT, including Aura Learning, Aura Studio, ACode, and mobile engineering projects.',
+      'Explore VEYRA Browser, the privacy-focused Android web browser developed by Aura Community ACT with modern navigation, GeckoView, and smart download tools.',
     canonical: `${SITE_URL}/projects/`,
     breadcrumbName: 'Our Projects',
   },
@@ -297,6 +281,14 @@ export const PAGE_SEO: Record<string, PageSeoMeta> = {
       'Contact Aura Community ACT via email, phone, WhatsApp, or our inquiry form to discuss websites, software development, applications, or digital products.',
     canonical: `${SITE_URL}/contact/`,
     breadcrumbName: 'Contact Us',
+  },
+  '/government-registration/': {
+    path: '/government-registration/',
+    title: 'AURA COMMUNITY ACT – Government Registration & Udyam Verification',
+    description:
+      "Verify AURA COMMUNITY ACT's Udyam registration under the Ministry of Micro, Small and Medium Enterprises, Government of India.",
+    canonical: `${SITE_URL}/government-registration/`,
+    breadcrumbName: 'Government Registration',
   },
   '/privacy-policy/': {
     path: '/privacy-policy/',
@@ -340,11 +332,23 @@ export function buildStructuredData(routePath: string): Record<string, unknown>[
   const organizationSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
-    name: ORGANIZATION.name,
-    url: ORGANIZATION.url,
+    name: GOVERNMENT_REGISTRATION.enterpriseName,
+    description: GOVERNMENT_REGISTRATION.shortDescription,
+    url: `${SITE_URL}/`,
     logo: ORGANIZATION.logo,
     email: ORGANIZATION.email,
     telephone: ORGANIZATION.phoneSchema,
+    identifier: {
+      '@type': 'PropertyValue',
+      propertyID: 'Udyam Registration Number',
+      name: GOVERNMENT_REGISTRATION.registrationType,
+      value: GOVERNMENT_REGISTRATION.udyamNumber,
+    },
+    address: {
+      '@type': 'PostalAddress',
+      addressRegion: GOVERNMENT_REGISTRATION.state,
+      addressCountry: GOVERNMENT_REGISTRATION.countryCode,
+    },
     sameAs: ORGANIZATION.verifiedSocials.map((s) => s.url),
     contactPoint: [
       {

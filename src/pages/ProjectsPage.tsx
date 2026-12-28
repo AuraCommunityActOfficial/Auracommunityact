@@ -1,32 +1,17 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-import { PROJECTS } from '../data/siteData';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import { GOOGLE_PLAY_PROFILE, PROJECTS } from '../data/siteData';
 import ProjectCard from '../components/ProjectCard';
 
-type StatusFilter = 'All' | 'Active' | 'In Development';
+const VEYRA_TECH_STACK = [
+  { label: 'Rendering Engine', value: 'Mozilla GeckoView' },
+  { label: 'Language & UI', value: 'Kotlin · Jetpack Compose · Material 3' },
+  { label: 'Authentication', value: 'Android Credential Manager (Passkeys / WebAuthn)' },
+  { label: 'Local Storage', value: 'Android Room Database · DataStore' },
+] as const;
 
 export default function ProjectsPage() {
-  const [filter, setFilter] = useState<StatusFilter>('All');
-
-  const filteredProjects = PROJECTS.filter((project) => {
-    if (filter === 'All') return true;
-    if (filter === 'Active') return project.status === 'Active' || project.status === 'Available';
-    return project.status === 'In Development';
-  });
-
-  const filters: { id: StatusFilter; label: string }[] = [
-    { id: 'All', label: `All Projects (${PROJECTS.length})` },
-    {
-      id: 'Active',
-      label: `Active & Available (${PROJECTS.filter((p) => p.status === 'Active' || p.status === 'Available').length})`,
-    },
-    {
-      id: 'In Development',
-      label: `In Development (${PROJECTS.filter((p) => p.status === 'In Development').length})`,
-    },
-  ];
-
   return (
     <>
       {/* Page Header */}
@@ -39,41 +24,77 @@ export default function ProjectsPage() {
             Our Projects
           </h1>
           <p className="text-base sm:text-lg text-[#CBD5E1] leading-relaxed max-w-2xl">
-            A verified showcase of the platforms, developer tools, and software initiatives built and maintained under Aura Community ACT.
+            Official showcase of VEYRA Browser, the privacy-focused Android web browser developed by Aura Community ACT.
           </p>
         </div>
       </section>
 
-      {/* Projects Grid */}
+      {/* Featured Project Showcase */}
       <section className="bg-[#F8FAFC] border-b border-[#E5E7EB]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
-          {/* Clean Filter Tabs */}
-          <div className="flex flex-wrap items-center gap-2 mb-10" role="tablist" aria-label="Filter projects by status">
-            {filters.map((item) => {
-              const selected = filter === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setFilter(item.id)}
-                  className={`px-4 py-2 rounded-md text-sm font-semibold border transition-colors cursor-pointer ${
-                    selected
-                      ? 'bg-[#0866D9] text-[#FFFFFF] border-[#0866D9]'
-                      : 'bg-[#FFFFFF] text-[#1F2937] border-[#E5E7EB] hover:bg-[#F8FAFC]'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-7">
-            {filteredProjects.map((project) => (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 space-y-8">
+          <div className="space-y-6">
+            {PROJECTS.map((project) => (
               <ProjectCard key={project.id} project={project} detailed />
             ))}
+          </div>
+
+          {/* Official Technical Stack & Distribution Details */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7 bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg p-6 sm:p-8">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0866D9] mb-2">
+                Architecture
+              </p>
+              <h2 className="font-display font-bold text-xl sm:text-2xl text-[#111827] mb-5">
+                Technology Stack
+              </h2>
+              <dl className="divide-y divide-[#E5E7EB]">
+                {VEYRA_TECH_STACK.map((item) => (
+                  <div key={item.label} className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4">
+                    <dt className="text-xs sm:text-sm font-semibold text-[#64748B]">
+                      {item.label}
+                    </dt>
+                    <dd className="text-sm font-medium text-[#111827] sm:text-right">
+                      {item.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            <div className="lg:col-span-5 bg-[#FFFFFF] border border-[#E5E7EB] rounded-lg p-6 sm:p-8 flex flex-col justify-between gap-6">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#0866D9] mb-2">
+                  Distribution &amp; Beta
+                </p>
+                <h2 className="font-display font-bold text-xl sm:text-2xl text-[#111827] mb-3">
+                  Closed Beta Coming Soon
+                </h2>
+                <p className="text-sm text-[#64748B] leading-relaxed">
+                  Aura Community ACT is preparing to begin Closed Beta Testing for VEYRA Browser on Android. Follow our official Google Play Developer Profile and the VEYRA website for release updates.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <a
+                  href="https://veyra.auracommunityact.me/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md bg-[#0866D9] hover:bg-[#0756B8] text-[#FFFFFF] text-sm font-semibold transition-colors"
+                >
+                  <span>Visit Official VEYRA Website</span>
+                  <ArrowUpRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                </a>
+                <a
+                  href={GOOGLE_PLAY_PROFILE.url}
+                  target="_blank"
+                  rel="me noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-md border border-[#E5E7EB] bg-[#FFFFFF] hover:bg-[#F8FAFC] text-[#1F2937] text-sm font-semibold transition-colors"
+                >
+                  <span>View Google Play Developer Profile</span>
+                  <ArrowUpRight className="w-4 h-4 text-[#0866D9] shrink-0" aria-hidden="true" />
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </section>

@@ -68,7 +68,7 @@ export default function TermsOfUsePage() {
                 4. Project Information Disclaimer
               </h2>
               <p className="text-[#64748B]">
-                Descriptions of projects (including Aura Learning, Aura Studio, ACode, Mission GTA Mobile, and Aura Play) and services listed on this website are provided for general overview. Active and in-development projects may change in scope, availability, or technical specifications over time without prior notice. Specific client or custom development engagements are governed by separate written agreements detailing scope, deliverables, and timelines.
+                Descriptions of projects (including VEYRA Browser) and services listed on this website are provided for general overview. Active and in-development projects may change in scope, availability, or technical specifications over time without prior notice. Specific client or custom development engagements are governed by separate written agreements detailing scope, deliverables, and timelines.
               </p>
             </section>
 
@@ -78,7 +78,7 @@ export default function TermsOfUsePage() {
               </h2>
               <p className="text-[#64748B]">
                 This website links to external services and platforms hosted outside{' '}
-                <span className="font-mono-code text-xs text-[#1F2937]">auracommunityact.me</span> (such as GitHub, Discord, WhatsApp, Aura Learning, and file-hosting pages). {ORGANIZATION.name} does not control the uptime, policies, or third-party content of external websites and is not responsible for damages or issues arising from your use of external platforms.
+                <span className="font-mono-code text-xs text-[#1F2937]">auracommunityact.me</span> (such as VEYRA Browser&apos;s official website, Google Play, GitHub, Discord, and WhatsApp). {ORGANIZATION.name} does not control the uptime, policies, or third-party content of external websites and is not responsible for damages or issues arising from your use of external platforms.
               </p>
             </section>
 

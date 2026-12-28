@@ -179,7 +179,7 @@ export default function AboutPage() {
                     </p>
                     <p>
                       Today, the organization operates publicly through its official website at{' '}
-                      <span className="font-mono-code text-xs text-[#1F2937]">auracommunityact.me</span>, developing active initiatives including Aura Learning, Aura Studio, and Android software projects while offering website, software, application, and digital product development.
+                      <span className="font-mono-code text-xs text-[#1F2937]">auracommunityact.me</span>, developing VEYRA Browser for Android while offering website, software, application, and digital product development.
                     </p>
                   </div>
                 </div>
